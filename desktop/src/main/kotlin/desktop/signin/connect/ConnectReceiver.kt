@@ -560,8 +560,8 @@ class ConnectReceiver(
         private const val MAX_LINKS_PER_ADDRESS = 3
 
         fun defaultName(): String {
-            val pc = System.getenv("COMPUTERNAME")?.trim()?.takeIf { it.isNotEmpty() }
-                ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            // Mac port: the Mac's own name (desktop.os.ComputerName), as COMPUTERNAME is on Windows.
+            val pc = desktop.os.ComputerName.value
             return if (pc != null) "Prism on $pc" else "Prism on this computer"
         }
 

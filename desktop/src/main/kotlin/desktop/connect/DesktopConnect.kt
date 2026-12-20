@@ -153,7 +153,9 @@ class DesktopConnect(
             remote.castingTo = { (cast.state.value as? CastState.Casting)?.renderer?.name }
             val handoff = DesktopHandoff(player, pairings, name, finder = { shared.acquire() })
             // A session introduces this computer by its own name, as a phone does by its model.
-            val me = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }?.lowercase()?.replaceFirstChar { it.uppercase() } ?: name
+            // Mac port: a Mac's name is already written as its owner wants it; Windows' COMPUTERNAME is upper case.
+            val me = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }?.lowercase()?.replaceFirstChar { it.uppercase() }
+                ?: (if (desktop.os.MacWindow.isMac) desktop.os.ComputerName.value else null) ?: name
             val together = DesktopTogether(player, { me }, finder = { shared.acquire() })
             val sync = desktop.sync.DesktopSyncLink.create(pairings, scope, addresses = desktop.sync.DesktopSyncLink.addressFile(File(dataDir, "sync-addresses.txt")))
             return DesktopConnect(player, remote, cast, handoff, nearby, together, settings, scope, sync).also { it.start() }
