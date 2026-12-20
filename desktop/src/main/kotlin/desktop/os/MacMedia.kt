@@ -39,7 +39,48 @@ class MacMedia private constructor(private val player: PlayerController) : AutoC
         }
     }.invokeOnCompletion { t -> if (t != null && t !is kotlinx.coroutines.CancellationException) logOnce("start", t) }
 
-    override fun setInfo(info: MediaInfo?) { this.info = info; publish() }
+    override fun setInfo(info: MediaInfo?) {
+        this.info = info
+        if (info?.thumbnail != artUrl) loadArtwork(info?.thumbnail)
+        publish()
+    }
+
+    // The cover for Now Playing: the URL asked for, and the NSImage / MPMediaItemArtwork made from it (owned here).
+    private var artUrl: String? = null
+    private var artwork: Pointer? = null
+    private val downloads = Executors.newSingleThreadExecutor { r -> Thread(r, "prism-mac-media-art").apply { isDaemon = true } }
+
+    /** Downloads [url]'s cover off the media thread, then shows it, if it's still the song's. */
+    private fun loadArtwork(url: String?) {
+        artUrl = url
+        setArtwork(null)
+        if (url == null) return
+        downloads.execute {
+            val bytes = runCatching { download(url) }.onFailure { logOnce("cover", it) }.getOrNull() ?: return@execute
+            scope.launch {
+                if (artUrl != url || closed) return@launch
+                runCatching { Objc.pool { setArtwork(Objc.image(bytes)); publish() } }.onFailure { logOnce("cover", it) }
+            }
+        }
+    }
+
+    /** Swaps the cover: the old image and artwork let go, the new image wrapped for Now Playing. */
+    private fun setArtwork(image: Pointer?) {
+        artwork?.let { Objc.send(it, "release") }
+        artwork = null
+        currentImage?.let { Objc.send(it, "release") }
+        currentImage = image
+        if (image != null) artwork = Objc.artwork(ART_SIDE, ART_SIDE)
+    }
+
+    private fun download(url: String): ByteArray? {
+        val c = java.net.URI(url).toURL().openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 4_000; c.readTimeout = 6_000
+        return try {
+            if (c.responseCode != 200) null
+            else c.inputStream.use { it.readNBytes(MAX_COVER_BYTES + 1) }.takeIf { it.size in 1..MAX_COVER_BYTES }
+        } finally { c.disconnect() }
+    }
     override fun setStatus(status: MediaStatus) { this.status = status; publish() }
     override fun setTimeline(positionMs: Long, durationMs: Long) { this.positionMs = positionMs; this.durationMs = durationMs; publish() }
 
@@ -60,6 +101,7 @@ class MacMedia private constructor(private val player: PlayerController) : AutoC
         if (durationMs > 0) put("MPMediaItemPropertyPlaybackDuration", Objc.number(durationMs / 1000.0))
         put("MPNowPlayingInfoPropertyElapsedPlaybackTime", Objc.number(positionMs / 1000.0))
         put("MPNowPlayingInfoPropertyPlaybackRate", Objc.number(if (status == MediaStatus.PLAYING) 1.0 else 0.0))
+        artwork?.let { put("MPMediaItemPropertyArtwork", it) }
         Objc.send(center, "setNowPlayingInfo:", dict)
         Objc.sendLong(center, "setPlaybackState:", when (status) {
             MediaStatus.PLAYING -> STATE_PLAYING
@@ -73,18 +115,29 @@ class MacMedia private constructor(private val player: PlayerController) : AutoC
         closed = true
         scope.cancel()
         runCatching {
-            thread.submit { runCatching { Objc.pool { info = null; publish() } } }.get(1, java.util.concurrent.TimeUnit.SECONDS)
+            thread.submit { runCatching { Objc.pool { info = null; publish(); setArtwork(null) } } }.get(1, java.util.concurrent.TimeUnit.SECONDS)
         }
         thread.shutdown()
+        downloads.shutdownNow()
     }
 
     /** One handler per Control Center / media-key command; all return MPRemoteCommandHandlerStatusSuccess (0). */
     private interface Handler : Callback { fun invoke(self: Pointer?, sel: Pointer?, event: Pointer?): Long }
 
+    /** The artwork's request handler (a block's body): `NSImage *(^)(CGSize)`; a CGSize comes as two doubles. */
+    private interface ArtHandler : Callback { fun invoke(block: Pointer?, width: Double, height: Double): Pointer? }
+
     companion object {
         private const val STATE_PLAYING = 1L
         private const val STATE_PAUSED = 2L
         private const val STATE_STOPPED = 3L
+        private const val ART_SIDE = 544.0
+        private const val MAX_COVER_BYTES = 4 shl 20
+        /** The cover the artwork block hands out (retained by its [MacMedia]; read from any thread). */
+        @Volatile private var currentImage: Pointer? = null
+        private val artHandler = object : ArtHandler {
+            override fun invoke(block: Pointer?, width: Double, height: Double): Pointer? = currentImage
+        }
         private val logged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
         // Held for good: the runtime calls these from the main thread for as long as the app runs.
@@ -192,6 +245,38 @@ class MacMedia private constructor(private val player: PlayerController) : AutoC
             return msgSend.invokePointer(arrayOf(cls("NSString"), sel("stringWithUTF8String:"), m))
         }
         fun number(d: Double): Pointer? = msgSend.invokePointer(arrayOf(cls("NSNumber"), sel("numberWithDouble:"), d))
+
+        /** An NSImage from a picture file's bytes (retained: the caller lets it go); null when AppKit can't read it. */
+        fun image(bytes: ByteArray): Pointer? {
+            val m = Memory(bytes.size.toLong()).apply { write(0, bytes, 0, bytes.size) }
+            val data = msgSend.invokePointer(arrayOf(cls("NSData"), sel("dataWithBytes:length:"), m, bytes.size.toLong())) ?: return null
+            val alloc = send(cls("NSImage"), "alloc") ?: return null
+            return msgSend.invokePointer(arrayOf(alloc, sel("initWithData:"), data))?.takeIf { it != Pointer.NULL }
+        }
+
+        /**
+         * An MPMediaItemArtwork whose handler is one global block (made once, never freed) that returns
+         * [currentImage]; retained: the caller lets it go.
+         */
+        fun artwork(width: Double, height: Double): Pointer? {
+            val alloc = send(cls("MPMediaItemArtwork"), "alloc") ?: return null
+            return msgSend.invokePointer(arrayOf(alloc, sel("initWithBoundsSize:requestHandler:"), width, height, artBlock))
+                ?.takeIf { it != Pointer.NULL }
+        }
+
+        /** A global block literal by hand: isa, flags (BLOCK_IS_GLOBAL), reserved, invoke, descriptor {0, size}. */
+        private val artBlock: Memory by lazy {
+            val descriptor = Memory(16).apply { setLong(0, 0); setLong(8, 32) }
+            Memory(32).apply {
+                setPointer(0, NativeLibrary.getInstance("System").getGlobalVariableAddress("_NSConcreteGlobalBlock"))
+                setInt(8, 1 shl 28)
+                setInt(12, 0)
+                setPointer(16, com.sun.jna.CallbackReference.getFunctionPointer(artHandler))
+                setPointer(24, descriptor)
+                keep += descriptor
+            }
+        }
+        private val keep = mutableListOf<Memory>()
 
         /** An NSObject subclass whose methods ([methods]: selector to handler) take one object and return NSInteger. */
         fun newClass(name: String, methods: List<Pair<String, Handler>>): Pointer? {
