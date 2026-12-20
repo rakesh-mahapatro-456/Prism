@@ -312,6 +312,8 @@ fun main(args: Array<String>) {
             val singParts = remember {
                 desktop.sing.SingSetup.sing(dataDir, net.http, net.streamHttp, { net.resolver }, { settingsRepo.current }) { singPlayer.get()?.state?.value?.current?.id }
             }
+            // Mac port: Japanese kanji readings for romanized lyrics (the dictionary in <data>/models, downloaded when asked for).
+            remember { desktop.lyrics.JapaneseReadings.install(dataDir, net.http) }
             // desktop/offline: downloads, their covers and lyrics, kept playlists and the online check (B22-B24).
             val offline = remember {
                 desktop.offline.Offline.create(
@@ -710,7 +712,11 @@ fun main(args: Array<String>) {
                         ) { desktop.ui.theme.PrismWindowLocals {
                           LaunchedEffect(window) { desktop.os.MacWindow.useNativeFrame(window) }
                           // A moving page background holds still while the window is minimized (the phone's "hidden").
-                          androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.components.LocalHiddenByPlayer provides { windowState.isMinimized }) {
+                          // Mac port: the full window view takes macOS's own full screen (desktop.ui.player.LocalFullScreenWindow).
+                          androidx.compose.runtime.CompositionLocalProvider(
+                              com.prism.music.ui.components.LocalHiddenByPlayer provides { windowState.isMinimized },
+                              desktop.ui.player.LocalFullScreenWindow provides windowState.takeIf { desktop.os.MacWindow.isMac },
+                          ) {
                             LaunchedEffect(window) {
                                 bringToFront = {
                                     mainVisible = true

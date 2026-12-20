@@ -78,6 +78,11 @@ object Licenses {
         Library("ONNX Runtime (Sing's engine)", "Microsoft", "MIT", listOf("onnxruntime-windows"), "https://github.com/microsoft/onnxruntime"),
         Library("Spleeter, 2-stem model (Sing; downloaded on first use)", "Deezer; ONNX conversion by sherpa-onnx", "MIT", listOf("spleeter"),
             "https://github.com/deezer/spleeter"),
+        // Mac port: Japanese lyrics' kanji readings (Kuromoji's code ships; IPADIC is downloaded on first use).
+        Library("Kuromoji (Japanese readings for romanized lyrics)", "Atilika", "Apache-2.0", listOf("apache-2.0"),
+            "https://github.com/atilika/kuromoji", listOf("com.atilika.kuromoji")),
+        Library("IPADIC (downloaded with the Japanese reading data)", "Nara Institute of Science and Technology", "IPADIC licence", listOf("ipadic"),
+            "https://github.com/atilika/kuromoji"),
         Library("Kotlin, kotlinx coroutines, serialization, datetime, atomicfu", "JetBrains", "Apache-2.0",
             listOf("apache-2.0"), "https://kotlinlang.org", listOf("org.jetbrains.kotlin", "org.jetbrains.kotlinx")),
         Library("Compose Multiplatform", "JetBrains, the Android Open Source Project", "Apache-2.0", listOf("apache-2.0"),

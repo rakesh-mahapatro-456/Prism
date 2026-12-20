@@ -271,6 +271,7 @@ object LyricsSingPage : PageSpec {
                     info = tr(R.string.other_scripts_in_latin_letters_to) + " " + tr(R.string.d_override_romanize_info),
                     changed = romanizeLabel(romanize) != romanizeLabel(RomanizePick(d.romanize, d.romanizeAll)), searchable = false,
                 ) { prefs.setRomanize(it.mode); prefs.setRomanizeAll(it.ownLanguageToo) }
+                desktop.lyrics.JapaneseReadings.model?.let { JapaneseReadingsRow(it) }
                 ChoiceRow(
                     tr(R.string.translation_place), LyricsExtraPlace.entries, s.lyricsExtraPlace, { it.label }, info = tr(R.string.how_a_translation_or_a_line),
                     changed = s.lyricsExtraPlace != d.lyricsExtraPlace,
@@ -418,6 +419,31 @@ private fun SingModelRows(parts: desktop.sing.SingParts) {
             desktop.sing.SingModel.State.Ready -> { scope.launch { parts.sing.removeModel(parts.model) } }
             is desktop.sing.SingModel.State.Downloading -> {}
             else -> scope.launch { parts.sing.downloadModel(parts.model) }
+        }
+    }
+}
+
+/**
+ * Mac port: Japanese kanji readings (Kuromoji's dictionary, the phone's download): on this computer (click to remove),
+ * downloading, or offered with its size (click to download).
+ */
+@Composable
+private fun JapaneseReadingsRow(model: desktop.sing.SingModel) {
+    val state by model.state.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LinkRow(
+        tr(R.string.japanese_kanji_readings),
+        value = when (val m = state) {
+            desktop.sing.SingModel.State.Ready -> tr(R.string.d_on_this_computer_click_to_remove, "${model.sizeOnDisk() / 1_000_000} MB")
+            is desktop.sing.SingModel.State.Downloading -> tr(R.string.downloading_5, (m.fraction * 100).toInt())
+            else -> tr(R.string.only_for_japanese_songs, model.sizeText())
+        },
+        action = true,
+    ) {
+        when (state) {
+            desktop.sing.SingModel.State.Ready -> desktop.lyrics.JapaneseReadings.delete()
+            is desktop.sing.SingModel.State.Downloading -> {}
+            else -> scope.launch { model.download() }
         }
     }
 }

@@ -136,7 +136,7 @@ fun AmbientScreen(
     val settings = PrismDesktopTheme.settings
     val still = settings.reduceMotion || settings.performanceMode
     val song = state.current
-    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { hiRes(it, 544) ?: it }
+    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { com.prism.music.data.model.hiResSharp(it, 544) ?: it } // Fork fix: sharp video frames
     val accent = (accentOverride ?: LocalArtworkColor.current)?.takeIf { !settings.performanceMode }
     val ink = Color(0xFFD8D8DE)
 

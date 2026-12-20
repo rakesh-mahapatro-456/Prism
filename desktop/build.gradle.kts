@@ -24,6 +24,8 @@ val JAVET_V8 = if (hostMac) "javet-v8-macos-arm64" else "javet-v8-windows-x86_64
 
 /** desktop/picture: the trimmed copy of FFmpeg's natives the app ships (ffmpegNatives). */
 val FFMPEG_NATIVES_SHIPPED = "ffmpeg-8.1.2-1.5.14-$NATIVE_CLASSIFIER-prism.jar"
+/** Mac port: Kuromoji's IPADIC code without its dictionary (kuromojiLean); the dictionary is downloaded on first use. */
+val KUROMOJI_SHIPPED = "kuromoji-ipadic-0.9.0-prism.jar"
 
 // The desktop's exported schema (desktop/schemas), checked against the phone's app/schemas by DatabaseSchemaTest.
 room { schemaDirectory("$projectDir/schemas") }
@@ -454,8 +456,12 @@ dependencies {
     // desktop/offline (B25-B27): Ogg Vorbis files (JOrbis, LGPL-2.0-or-later) and your files' tags (JAudiotagger, LGPL-2.1).
     implementation("org.jcraft:jorbis:0.0.17")
     implementation("net.jthink:jaudiotagger:3.0.1")
-    // Japanese readings: downloaded on first use, as on Android (ModelStore), so not packed.
-    compileOnly("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
+    // Japanese readings: the dictionary is downloaded on first use, as on Android (ModelStore), so not packed.
+    // Mac port: Kuromoji's code ships (kuromojiLean: its jar without the dictionary's .bin files); the tests read the
+    // dictionary from the whole jar (Japanese.bundled()).
+    implementation("com.atilika.kuromoji:kuromoji-core:0.9.0")
+    implementation(files(layout.buildDirectory.file("kuromoji/$KUROMOJI_SHIPPED")).builtBy("kuromojiLean"))
+    testImplementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
     graalSpike("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
     // The database: Room with SQLite built in (the phone's Room version; Apache-2.0, SQLite itself public domain).
     implementation("androidx.room:room-runtime:2.8.5")
@@ -712,6 +718,18 @@ val ffmpegNatives by tasks.registering(Jar::class) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+// Mac port: Kuromoji's IPADIC jar as shipped: its classes only. The dictionary (com/atilika/kuromoji/ipadic/*.bin,
+// 33 MB unpacked) comes from Prism's models-v1 release when Japanese lyrics are first romanized (desktop.lyrics.JapaneseReadings).
+val kuromojiFull by configurations.creating { isTransitive = false }
+dependencies { kuromojiFull("com.atilika.kuromoji:kuromoji-ipadic:0.9.0") }
+val kuromojiLean by tasks.registering(Jar::class) {
+    archiveFileName.set(KUROMOJI_SHIPPED)
+    destinationDirectory.set(layout.buildDirectory.dir("kuromoji"))
+    from({ kuromojiFull.map { zipTree(it) } })
+    exclude("com/atilika/kuromoji/ipadic/*.bin")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 // What ships works: after the tests, FFmpeg loads and decodes from the trimmed natives alone (the clips and tone the
 // tests made), and the left-out parts really are gone.
 val shippedFfmpegTest by tasks.registering(Test::class) {
@@ -744,7 +762,7 @@ tasks.test {
     // A cap on the whole run (-PtestTimeoutMinutes=40), so a test that hangs fails the run instead of holding it for hours.
     (project.findProperty("testTimeoutMinutes") as String?)?.toLongOrNull()?.let { timeout.set(Duration.ofMinutes(it)) }
     // desktop/picture: the tests use FFmpeg's whole natives jar, not the trimmed copy the app ships (see ffmpegNatives).
-    classpath = classpath.filter { it.name != FFMPEG_NATIVES_SHIPPED }
+    classpath = classpath.filter { it.name != FFMPEG_NATIVES_SHIPPED && it.name != KUROMOJI_SHIPPED }
     finalizedBy(shippedFfmpegTest)
     // Tests never touch the real data folder (%LOCALAPPDATA%\Prism): desktop.data.DesktopPaths reads this first.
     systemProperty("prism.data", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)

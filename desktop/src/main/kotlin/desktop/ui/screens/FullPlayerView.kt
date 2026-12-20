@@ -166,6 +166,11 @@ const val PANEL_CONTROLS_HIDE_MS = 3_000L
 object PlayerPageMemory {
     var lyricsOpen = true
     var tab = FullPlayerTab.UP_NEXT
+    /** Mac port: the side panel (Up next / Related / About) shown or closed by the queue button. */
+    var panelOpen = true
+
+    /** Mac port: whether the side panel opens shown: as it was left with "Reopen on the last page", else shown. */
+    fun panelFor(s: AppSettings): Boolean = if (s.behavior.playerRemembersPage) panelOpen else true
 
     /** The tab to open on: the last one with "Reopen on the last page", else Up next. */
     fun tabFor(s: AppSettings): FullPlayerTab = if (s.behavior.playerRemembersPage) tab else FullPlayerTab.UP_NEXT
@@ -258,6 +263,11 @@ fun FullPlayerView(
     var lyricsOpen by remember { mutableStateOf(if (settings.behavior.playerRemembersPage) PlayerPageMemory.lyricsOpen else true) }
     LaunchedEffect(lyricsOpen) { PlayerPageMemory.lyricsOpen = lyricsOpen }
     LaunchedEffect(activeTab) { PlayerPageMemory.tab = activeTab }
+    // Mac port: the queue button closes the side panel when it shows Up next, and opens it on Up next otherwise.
+    var panelOpen by remember { mutableStateOf(PlayerPageMemory.panelFor(settings)) }
+    LaunchedEffect(panelOpen) { PlayerPageMemory.panelOpen = panelOpen }
+    val showQueue: () -> Unit = { panelOpen = true; onSelectTab(FullPlayerTab.UP_NEXT) }
+    val toggleQueue: () -> Unit = { if (panelOpen && activeTab == FullPlayerTab.UP_NEXT) panelOpen = false else showQueue() }
     var menuOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
     if (sleepOpen && sleep != null) desktop.ui.player.SleepTimerDialog(state, sleep) { sleepOpen = false }
@@ -293,7 +303,7 @@ fun FullPlayerView(
     val seekBy: (Long) -> Unit = { d -> onSeek((positionNow() + d).coerceIn(0, state.durationMs.coerceAtLeast(0))) }
     val gestureActions = PlayerGestureActions(
         next = onNext, previous = onPrevious, seekBy = seekBy, togglePlay = onTogglePlay, like = onToggleLike,
-        queue = { onSelectTab(FullPlayerTab.UP_NEXT) }, lyrics = { lyricsOpen = !lyricsOpen },
+        queue = showQueue, lyrics = { lyricsOpen = !lyricsOpen },
         fullBleed = { if (PlayerLookBleed.shows(settings.player.layout)) prefs?.setFullBleedArtwork(!settings.fullBleedArtwork) },
         immersive = { prefs?.setImmersivePlayer(!settings.immersivePlayer) },
         menu = { menuOpen = true },
@@ -430,7 +440,7 @@ fun FullPlayerView(
                     }
                     if (menuOpen) Box {
                         PlayerMenu(menuOpen, { menuOpen = false }, settings, PlayerMenuActions(menuActions(
-                            settings, song, onAddToPlaylist, onStartRadio, onOpenAlbum, onOpenArtist, { lyricsOpen = true }, { onSelectTab(FullPlayerTab.UP_NEXT) },
+                            settings, song, onAddToPlaylist, onStartRadio, onOpenAlbum, onOpenArtist, { lyricsOpen = true }, showQueue,
                             onPrevious, onNext, prefs, onSleep = if (sleep != null) ({ sleepOpen = true }) else null,
                             onExtra = if (extras != null) ({ extraOpen = it }) else null, onBestPart = if (extras != null) ({ bestPartOpen = true }) else null,
                             onSing = onSing,
@@ -441,11 +451,11 @@ fun FullPlayerView(
                         Modifier.width(wide).graphicsLayer { alpha = deckAlpha * flight.value }.testTag("full_player_deck"),
                     ) {
                         Deck(
-                            settings, state, song, lyrics, lyricsOpen, liked, activeTab, small = PlayerLook.smallDeck(settings, lyricsOpen) || roomy,
+                            settings, state, song, lyrics, lyricsOpen, liked, panelOpen && activeTab == FullPlayerTab.UP_NEXT, small = PlayerLook.smallDeck(settings, lyricsOpen) || roomy,
                             bestMs = bestMs, positionNow = positionNow, onSeek = onSeek, seekBy = seekBy, prefs = prefs,
                             onPrevious = onPrevious, onTogglePlay = onTogglePlay, onNext = onNext, onToggleShuffle = onToggleShuffle,
                             onCycleRepeat = onCycleRepeat, onVolumeChange = onVolumeChange, onToggleLyrics = { lyricsOpen = !lyricsOpen },
-                            onQueue = { onSelectTab(FullPlayerTab.UP_NEXT) }, onToggleLike = onToggleLike, onAddToPlaylist = onAddToPlaylist,
+                            onQueue = toggleQueue, onToggleLike = onToggleLike, onAddToPlaylist = onAddToPlaylist,
                             onStartRadio = onStartRadio,
                             onShare = if (tools != null) ({ lyricTools.shareOpen = true }) else null,
                             onSing = onSing, singOn = singOn,
@@ -467,15 +477,15 @@ fun FullPlayerView(
                 }
             } else Spacer(Modifier.weight(1f))
 
-            // Right column: Up next / Related / About.
-            CompositionLocalProvider(LocalHazeState provides haze) {
+            // Right column: Up next / Related / About (Mac port: only while the queue button has it open).
+            if (panelOpen) CompositionLocalProvider(LocalHazeState provides haze) {
                 GlassSurface(
                     modifier = Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().padding(top = 44.dp, end = 12.dp, bottom = 12.dp)
                         .graphicsLayer { alpha = flight.value }.testTag("full_player_panel"),
                     shape = shapes.card, onMedia = true, elevation = 8.dp,
                 ) {
                     Column(Modifier.fillMaxSize().background(colors.fullPlayerPanelBg).padding(16.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             FullPlayerTab.entries.filter { it != FullPlayerTab.RELATED || relatedLoader != null }.forEach { tab ->
                                 val selected = activeTab == tab
                                 Box(
@@ -485,6 +495,13 @@ fun FullPlayerView(
                                 ) {
                                     Text(tab.label, style = MaterialTheme.typography.labelMedium, color = if (selected) colors.fullPlayerButtonIcon else colors.fullPlayerOnBg)
                                 }
+                            }
+                            // Mac port: close the panel here too (the queue button opens it again).
+                            Spacer(Modifier.weight(1f))
+                            Box(
+                                Modifier.clip(shapes.pill).clickable { panelOpen = false }.padding(5.dp).testTag("full_player_panel_close"),
+                            ) {
+                                Icon(PrismIcons.Close, tr(R.string.close), tint = colors.fullPlayerMuted, modifier = Modifier.size(16.dp))
                             }
                         }
                         Spacer(Modifier.height(14.dp))
@@ -592,7 +609,7 @@ private fun Modifier.coverMouseSmall(onTogglePlay: () -> Unit, onCloseLyrics: ()
 /** The parts under the title in the listener's order (Player → Under the title), each only while it's on the player. */
 @Composable
 private fun Deck(
-    s: AppSettings, state: PlayerState, song: Song?, lyrics: PlayerLyrics, lyricsOpen: Boolean, liked: Boolean, tab: FullPlayerTab, small: Boolean,
+    s: AppSettings, state: PlayerState, song: Song?, lyrics: PlayerLyrics, lyricsOpen: Boolean, liked: Boolean, queueShown: Boolean, small: Boolean,
     bestMs: Long?, positionNow: () -> Long, onSeek: (Long) -> Unit, seekBy: (Long) -> Unit, prefs: SettingsRepository?,
     onPrevious: () -> Unit, onTogglePlay: () -> Unit, onNext: () -> Unit, onToggleShuffle: () -> Unit, onCycleRepeat: () -> Unit,
     onVolumeChange: (Float) -> Unit, onToggleLyrics: () -> Unit, onQueue: () -> Unit, onToggleLike: () -> Unit,
@@ -623,7 +640,7 @@ private fun Deck(
             DeckPart.BUTTONS -> ButtonRow(
                 PlayerLook.buttons(s), s.view.buttonsPill,
                 ButtonRowState(
-                    lyricsOpen, tab == FullPlayerTab.UP_NEXT, liked, onToggleLyrics, onQueue, onToggleLike, onAddToPlaylist,
+                    lyricsOpen, queueShown, liked, onToggleLyrics, onQueue, onToggleLike, onAddToPlaylist,
                     onShare = song?.let { sg -> onShare ?: { copyLink(sg, s.shareYoutubeLinks) } }, onRadio = onStartRadio,
                     onSing = onSing, singOn = singOn,
                 ),
@@ -768,7 +785,7 @@ private fun TitleGlyph(icon: androidx.compose.ui.graphics.vector.ImageVector, de
  */
 @Composable
 private fun BleedCover(song: Song?, fit: BleedFit, roomy: Boolean, shown: Float, modifier: Modifier) {
-    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { hiRes(it, 1200) ?: it }
+    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { com.prism.music.data.model.hiResSharp(it, 1200) ?: it } // Fork fix: sharp video frames
     val fade = if (roomy) 0.24f else 0.42f
     Box(
         modifier.graphicsLayer { alpha = shown; compositingStrategy = CompositingStrategy.Offscreen }
@@ -805,7 +822,7 @@ private fun PlayerCover(
     val settings = PrismDesktopTheme.settings
     val context = LocalContext.current
     val density = LocalDensity.current
-    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { hiRes(it, 544) ?: it }
+    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { com.prism.music.data.model.hiResSharp(it, 544) ?: it } // Fork fix: sharp video frames
     val request = remember(art) { ImageRequest.Builder(context).data(art).build() }
     val fullWidth = PlayerLook.fullWidthCover(settings)
     val corners = if (fullWidth) 0.dp else settings.player.artCorners.dp

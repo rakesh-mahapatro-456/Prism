@@ -24,6 +24,7 @@ class DesktopImageLoaderTest {
     private lateinit var server: HttpServer
     private lateinit var base: String
     private val hits = AtomicInteger()
+    private val maxResAsked = AtomicInteger()
     private val big = 6 * 1024 * 1024
 
     private val png: ByteArray = ByteArrayOutputStream().also {
@@ -43,6 +44,10 @@ class DesktopImageLoaderTest {
             ex.responseHeaders.add("Content-Encoding", "gzip")
             ex.sendResponseHeaders(200, packed.size.toLong()); ex.responseBody.write(packed)
         }
+        // Fork fix: a video with a maxres frame (has) and one without (none): YouTube's paths, under this server.
+        route("/i.ytimg.com/vi/has/") { ex -> hits.incrementAndGet(); ex.sendResponseHeaders(200, png.size.toLong()); ex.responseBody.write(png) }
+        route("/i.ytimg.com/vi/none/maxresdefault.jpg") { ex -> maxResAsked.incrementAndGet(); ex.sendResponseHeaders(404, -1) }
+        route("/i.ytimg.com/vi/none/hqdefault.jpg") { ex -> ex.sendResponseHeaders(200, png.size.toLong()); ex.responseBody.write(png) }
         route("/to-http") { ex -> ex.responseHeaders.add("Location", "$base/ok.png"); ex.sendResponseHeaders(302, -1) }
         route("/to-other-host") { ex -> ex.responseHeaders.add("Location", "https://example.invalid/ok.png"); ex.sendResponseHeaders(302, -1) }
         server.start()
@@ -76,5 +81,24 @@ class DesktopImageLoaderTest {
         assertTrue(DesktopImageLoader.redirectAllowed("http://yt3.ggpht.com/a".toHttpUrl(), "https://YT3.ggpht.com/b".toHttpUrl()))
         assertFalse(DesktopImageLoader.redirectAllowed("https://yt3.ggpht.com/a".toHttpUrl(), "http://yt3.ggpht.com/b".toHttpUrl()))
         assertFalse(DesktopImageLoader.redirectAllowed("https://yt3.ggpht.com/a".toHttpUrl(), "https://evil.example/b".toHttpUrl()))
+    }
+
+    // Fork fix: a big video cover asks for maxresdefault.jpg and falls back to hqdefault.jpg when it isn't there.
+    @Test fun aMissingMaxResFrameFallsBackToHqDefault() {
+        assertArrayEquals(png, loader.fetchSharp("$base/i.ytimg.com/vi/has/maxresdefault.jpg"))
+        assertArrayEquals(png, loader.fetchSharp("$base/i.ytimg.com/vi/none/maxresdefault.jpg"))
+        assertArrayEquals("known missing: straight to hq", png, loader.fetchSharp("$base/i.ytimg.com/vi/none/maxresdefault.jpg"))
+        assertEquals(1, maxResAsked.get())
+        assertNull("other pictures don't fall back", loader.fetchSharp("$base/big"))
+    }
+
+    @Test fun sharpCoversOnlyForBigVideoFrames() {
+        val frame = "https://i.ytimg.com/vi/abc/hqdefault.jpg?sqp=x"
+        assertEquals("https://i.ytimg.com/vi/abc/maxresdefault.jpg", com.prism.music.data.model.hiResSharp(frame, 1200))
+        assertEquals("https://i.ytimg.com/vi/abc/hqdefault.jpg", com.prism.music.data.model.hiResSharp(frame, 160))
+        assertEquals("https://i.ytimg.com/vi/abc/hqdefault.jpg", com.prism.music.data.model.videoFrameFallback("https://i.ytimg.com/vi/abc/maxresdefault.jpg"))
+        assertNull(com.prism.music.data.model.videoFrameFallback(frame))
+        assertEquals(com.prism.music.data.model.hiRes("https://lh3.googleusercontent.com/x=w60-h60", 1200),
+            com.prism.music.data.model.hiResSharp("https://lh3.googleusercontent.com/x=w60-h60", 1200))
     }
 }

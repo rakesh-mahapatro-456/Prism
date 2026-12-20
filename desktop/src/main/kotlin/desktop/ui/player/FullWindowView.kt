@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +64,12 @@ import desktop.ui.lyrics.LyricsLoader
 import desktop.ui.lyrics.PlayerLyrics
 import kotlinx.coroutines.delay
 
+/**
+ * Mac port: the main window's state, so the full window view can take the whole screen (macOS's own full screen) and
+ * give it back when it closes. Null on Windows, where the view stays inside the window as before.
+ */
+val LocalFullScreenWindow = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.window.WindowState?> { null }
+
 /** The full window view's controls hide this long after the mouse last moved (unless they're kept on screen). */
 const val FULL_WINDOW_CONTROLS_MS = 3_000L
 
@@ -87,7 +95,14 @@ fun FullWindowView(
 ) {
     val s = LocalAppSettings.current
     val song = state.current
-    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { hiRes(it, 1200) ?: it }
+    // Mac port: the whole screen while the view shows; the window goes back to how it was (unless it was full screen already).
+    val win = LocalFullScreenWindow.current
+    androidx.compose.runtime.DisposableEffect(win) {
+        val before = win?.placement
+        if (win != null && before != androidx.compose.ui.window.WindowPlacement.Fullscreen) win.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
+        onDispose { if (win != null && before != null && before != androidx.compose.ui.window.WindowPlacement.Fullscreen) win.placement = before }
+    }
+    val art = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { com.prism.music.data.model.hiResSharp(it, 1200) ?: it } // Fork fix: sharp video frames
     val ground = s.immersiveBackground
     val coverShown = ground == LyricsBackground.PLAYER || ground == LyricsBackground.CANVAS
     val artPick = s.immersiveArt
@@ -108,6 +123,8 @@ fun FullWindowView(
             val fill = artPick == ImmersiveArt.FILL
             val side = lerp(minOf(maxWidth, maxHeight), maxOf(maxWidth, maxHeight), artPick.zoom)
             val fade = if (fill) 0f else 0.3f
+            // Mac port: narrower than the window, the cover's sides fade into its blur too (they met it in a hard edge).
+            val sides = !fill && side < maxWidth
             Box(
                 (if (fill) Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter).requiredSize(side))
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -115,6 +132,10 @@ fun FullWindowView(
                         drawContent()
                         if (fade > 0f) drawRect(
                             Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height * (1f - fade), endY = size.height),
+                            blendMode = BlendMode.DstIn,
+                        )
+                        if (sides) drawRect(
+                            Brush.horizontalGradient(0f to Color.Transparent, 0.12f to Color.Black, 0.88f to Color.Black, 1f to Color.Transparent),
                             blendMode = BlendMode.DstIn,
                         )
                     }
@@ -156,7 +177,8 @@ fun FullWindowView(
                         // Centered, as the phone's line at a time.
                         val centered = s.copy(lyrics = s.lyrics.copy(stripAlign = com.prism.music.data.prefs.LyricsAlign.CENTER))
                         MaterialTheme(typography = t.copy(titleMedium = t.headlineMedium)) {
-                            androidx.compose.runtime.CompositionLocalProvider(LocalAppSettings provides centered) {
+                            // Mac port: no arrow after the line (it opens nothing here, and sat alone at the window's edge).
+                            androidx.compose.runtime.CompositionLocalProvider(LocalAppSettings provides centered, com.prism.music.ui.player.LocalStripArrow provides false) {
                                 CurrentLyricStrip(ls, state.playing, onClick = {})
                             }
                         }
@@ -181,6 +203,19 @@ fun FullWindowView(
                         state.playing, state.shuffle, state.repeat, onPrevious, onTogglePlay, onNext, onSeekBy, {}, {}, small = true, modes = false,
                     )
                 }
+            }
+        }
+        // Mac port: what's playing, at the lower left with the controls (the view showed no title at all).
+        AnimatedVisibility(shown && song != null, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 30.dp), enter = fadeIn(), exit = fadeOut()) {
+            Column(Modifier.widthIn(max = 420.dp).testTag("full_window_title")) {
+                Text(
+                    song?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, color = Color.White,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Text(
+                    song?.artistText.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f),
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
         }
         AnimatedVisibility(shown, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 20.dp), enter = fadeIn(), exit = fadeOut()) {

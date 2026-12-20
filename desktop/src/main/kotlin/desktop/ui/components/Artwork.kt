@@ -68,7 +68,7 @@ class DesktopImageLoader(http: OkHttpClient, private val maxBytes: Long = MAX_BY
                 // A picture kept in Prism's own folder (a cover or photo the listener picked): read from the disk.
                 // A downloaded song's cover kept on this computer (desktop/offline) comes from the disk too, offline or not.
                 val kept = desktop.offline.OfflineCovers.installed?.fileFor(url)?.let { localBytes("file:" + it.path) }
-                val bytes = kept ?: (if (url.startsWith("file:")) localBytes(url) else fetch(url)) ?: return@runCatching null
+                val bytes = kept ?: (if (url.startsWith("file:")) localBytes(url) else fetchSharp(url)) ?: return@runCatching null
                 val image = SkiaImage.makeFromEncoded(bytes)
                 (if (trim) VideoCovers.trimmed(image) else image).toComposeImageBitmap().also { cache[key] = it }
             }.getOrNull()
@@ -80,6 +80,20 @@ class DesktopImageLoader(http: OkHttpClient, private val maxBytes: Long = MAX_BY
         val f = java.io.File(url.removePrefix("file:"))
         if (!f.isFile || f.length() > maxBytes * 4) null else f.readBytes()
     }.getOrNull()
+
+    /** Fork fix: videos known to have no maxresdefault.jpg frame, so their big covers go straight to hqdefault.jpg. */
+    private val noMaxRes: MutableSet<String> = Collections.synchronizedSet(HashSet())
+
+    /**
+     * Fork fix: [fetch], but a video's maxresdefault.jpg ([com.prism.music.data.model.hiResSharp]) that isn't there
+     * falls back to its hqdefault.jpg. Blocking.
+     */
+    internal fun fetchSharp(url: String): ByteArray? {
+        val fallback = com.prism.music.data.model.videoFrameFallback(url) ?: return fetch(url)
+        if (url !in noMaxRes) fetch(url)?.let { return it }
+        noMaxRes += url
+        return fetch(fallback)
+    }
 
     /** The picture's bytes, or null (not found, too big, a redirect elsewhere, not reachable). Blocking. */
     internal fun fetch(url: String): ByteArray? {

@@ -898,6 +898,7 @@ fun PrismDesktopShell(
                 },
                 onOpenQueue = {
                     fullPlayerTab = FullPlayerTab.UP_NEXT
+                    desktop.ui.screens.PlayerPageMemory.panelOpen = true // Mac port: the queue shows even if its panel was closed.
                     fullPlayerOpen = true
                 },
                 onOpenFullPlayer = {

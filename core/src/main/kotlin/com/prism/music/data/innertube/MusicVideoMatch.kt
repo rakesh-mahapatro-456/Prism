@@ -76,11 +76,30 @@ object MusicVideoMatch {
      * label ("Official Music Video") and the names of the song's artists and the video's channel all taken out.
      */
     fun sameTitle(song: Song, v: Song): Boolean {
-        val want = core(song.title, emptyList())
-        if (want.isBlank()) return false
+        val wants = titleForms(song.title).map { core(it, emptyList()) }.filter { it.isNotBlank() }.toSet()
+        if (wants.isEmpty()) return false
         val names = (song.artists + v.artists).map { norm(it.name) }.filter { it.length >= 2 }
             .flatMap { listOf(it, officialChannel(it)) }.distinct().sortedByDescending { it.length }
-        return core(v.title, names) == want
+        // Fork fix: a Japanese video often names its song in 【】 ("【ゲシュタルト後悔】MV CARAMEL CANDiD"), which the
+        // brackets' rule took away whole: that title is also read with those brackets' words kept.
+        val gots = listOf(v.title, v.title.replace('【', ' ').replace('】', ' ')).distinct().map { core(it, names) }
+        return gots.any { it.isNotBlank() && it in wants }
+    }
+
+    /**
+     * Fork fix: the ways [title] may be written on a video. YouTube Music gives a song in another script with its Latin
+     * reading after a dash ("ハジメノウタ - Hajimeno Uta", "ファタール - Fatal") where its music video is titled in
+     * one of the two: each half counts, besides the whole. Only when the first half has a letter outside Latin and the
+     * second half has none, so "Bohemian Rhapsody - Remastered 2011" stays as it is.
+     */
+    private fun titleForms(title: String): List<String> {
+        val dash = title.indexOf(" - ")
+        if (dash <= 0) return listOf(title)
+        val native = title.substring(0, dash).trim()
+        val reading = title.substring(dash + 3).trim()
+        fun latin(c: Char) = !c.isLetter() || Character.UnicodeScript.of(c.code) == Character.UnicodeScript.LATIN
+        if (native.all(::latin) || !reading.all(::latin) || reading.none { it.isLetter() }) return listOf(title)
+        return listOf(title, native, reading)
     }
 
     private fun core(title: String, names: List<String>): String {

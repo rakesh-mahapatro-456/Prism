@@ -399,6 +399,18 @@ fun hiRes(url: String?, size: Int = 1080): String? {
     }
 }
 
+/**
+ * Fork fix: [hiRes], but a video's frame asks for maxresdefault.jpg (1280×720) when the picture is drawn bigger than
+ * hqdefault's 480×360, which looks blurry in a big player. Not every video has a maxres frame: use this only where the
+ * loader retries [videoFrameFallback] when it 404s.
+ */
+fun hiResSharp(url: String?, size: Int = 1080): String? =
+    if (url != null && url.contains("i.ytimg.com/vi/") && size > 480) url.replace(YTIMG_NAME, "/maxresdefault.jpg") else hiRes(url, size)
+
+/** Fork fix: the hqdefault.jpg frame to load when [url], a video's maxresdefault.jpg from [hiResSharp], isn't there; else null. */
+fun videoFrameFallback(url: String): String? =
+    if (url.contains("i.ytimg.com/vi/") && url.contains("/maxresdefault.jpg")) url.replace(YTIMG_NAME, "/hqdefault.jpg") else null
+
 // Compiled once: [hiRes] runs for every cover each time it's drawn into a list (it built both every call, 1.7.4).
 private val GOOGLE_SIZE = Regex("=(w\\d+-h\\d+|s\\d+)[^/]*$")
 private val YTIMG_NAME = Regex("/[a-z0-9_]+default\\.jpg.*$")

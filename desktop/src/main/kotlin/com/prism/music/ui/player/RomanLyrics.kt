@@ -44,13 +44,19 @@ fun rememberRomanized(state: LyricsState): List<LyricLine?>? {
     val skip = remember(settings.romanizeAll, overrides[state.song.id]) {
         if (settings.romanizeAll || overrides[state.song.id] == true) emptySet() else Script.native(Locale.getDefault().language)
     }
-    val roman by produceState<List<LyricLine?>?>(null, state.song.id, lines, skip, mode == RomanizeMode.OFF) {
+    // Mac port: worked out again when the Japanese dictionary arrives or goes.
+    val jaState = desktop.lyrics.JapaneseReadings.model?.state?.collectAsState()?.value
+    val roman by produceState<List<LyricLine?>?>(null, state.song.id, lines, skip, mode == RomanizeMode.OFF, jaState is desktop.sing.SingModel.State.Ready) {
         value = null
         if (mode == RomanizeMode.OFF || lines.isEmpty()) return@produceState
         if (lines.none { (Script.foreignIn(it.text) - skip).isNotEmpty() }) return@produceState
         value = withContext(Dispatchers.Default) {
             runCatching {
-                lines.map { l -> if ((Script.foreignIn(l.text) - skip).isEmpty()) null else desktop.ui.lyrics.DesktopRomanizer.romanizeLine(l) }
+                // Mac port: a Japanese song (kana in its lyrics, title, artist or album) has its kanji read too, once the
+                // dictionary is here (desktop.lyrics.JapaneseReadings).
+                val song = state.song
+                val japanese = desktop.ui.lyrics.DesktopRomanizer.isJapanese(lines, song.title, song.artists.joinToString { it.name }, song.album?.title.orEmpty())
+                lines.map { l -> if ((Script.foreignIn(l.text) - skip).isEmpty()) null else desktop.ui.lyrics.DesktopRomanizer.romanizeLine(l, japanese) }
             }.getOrNull()
         }?.takeIf { r -> r.any { it != null } }
     }

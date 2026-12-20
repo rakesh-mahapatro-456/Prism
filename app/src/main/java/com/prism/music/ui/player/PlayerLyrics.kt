@@ -776,6 +776,12 @@ fun CanvasLyricLine(state: LyricsState, isPlaying: Boolean, modifier: Modifier =
 
 private const val CANVAS_LYRIC_ROWS = 3
 
+/**
+ * Mac port: whether the lyric strip shows its arrow (it opens the lyrics). The desktop's full window view turns it off:
+ * there the line is the lyrics, and the arrow sat alone at the window's edge.
+ */
+val LocalStripArrow = androidx.compose.runtime.staticCompositionLocalOf { true }
+
 @Composable
 internal fun StripRow(onClick: () -> Unit, note: Boolean, rtl: Boolean = false, centered: Boolean = false, content: @Composable () -> Unit) {
     // The strip follows the line's own direction, not the phone's: a right-to-left line starts at the right and
@@ -789,15 +795,18 @@ internal fun StripRow(onClick: () -> Unit, note: Boolean, rtl: Boolean = false, 
             // Centered, the words sit in the middle on their own (#164: the arrow after them pushed them left): the side
             // with less beside the words gets the difference as empty room.
             val before = if (note) STRIP_NOTE else 0.dp
-            if (centered && STRIP_ARROW > before) Spacer(Modifier.width(STRIP_ARROW - before))
+            if (centered && LocalStripArrow.current && STRIP_ARROW > before) Spacer(Modifier.width(STRIP_ARROW - before))
             if (note) {
                 Icon(PrismIcons.Song, null, tint = Color.White, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
             }
             Box(Modifier.weight(1f, fill = false)) { content() }
-            Spacer(Modifier.width(6.dp))
-            Icon(PrismIcons.ChevronRight, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(14.dp))
-            if (centered && before > STRIP_ARROW) Spacer(Modifier.width(before - STRIP_ARROW))
+            val arrow = LocalStripArrow.current
+            if (arrow) {
+                Spacer(Modifier.width(6.dp))
+                Icon(PrismIcons.ChevronRight, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(14.dp))
+            }
+            if (centered && arrow && before > STRIP_ARROW) Spacer(Modifier.width(before - STRIP_ARROW))
         }
     }
 }
