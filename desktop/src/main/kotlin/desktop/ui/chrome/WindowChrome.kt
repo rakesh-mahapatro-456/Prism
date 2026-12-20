@@ -135,7 +135,14 @@ fun DesktopTitleBar(
             .padding(start = if (desktop.os.MacWindow.isMac) desktop.os.MacWindow.TRAFFIC_LIGHTS_WIDTH_DP.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PrismLogo(size = 14.dp)
+        // Mac port: the app's own icon (as in the Dock), whatever the Look's colours: a Look with a plain spectrum
+        // drew PrismLogo as a white square.
+        if (desktop.os.MacWindow.isMac) {
+            androidx.compose.foundation.Image(
+                painter = desktop.app.AppIcon.painter, contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        } else PrismLogo(size = 14.dp)
         Spacer(Modifier.width(8.dp))
         Text(
             text = "Prism",
