@@ -23,11 +23,17 @@ class ShippedFfmpegCheck {
     @Test
     fun theShippedPartsLoadAndDecode() {
         if (shipped) {
-            val dir = "org/bytedeco/ffmpeg/windows-x86_64/"
-            for (gone in listOf("ffmpeg.exe", "ffprobe.exe", "avfilter-11.dll", "avdevice-62.dll", "jniavfilter.dll", "jniavdevice.dll")) {
+            // Mac port: the Mac build ships the same parts under macOS's names.
+            val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
+            val dir = if (mac) "org/bytedeco/ffmpeg/macosx-arm64/" else "org/bytedeco/ffmpeg/windows-x86_64/"
+            val left = if (mac) listOf("ffmpeg", "ffprobe", "libavfilter.11.dylib", "libavdevice.62.dylib", "libjniavfilter.dylib", "libjniavdevice.dylib")
+                else listOf("ffmpeg.exe", "ffprobe.exe", "avfilter-11.dll", "avdevice-62.dll", "jniavfilter.dll", "jniavdevice.dll")
+            val ships = if (mac) listOf("libavcodec.62.dylib", "libavformat.62.dylib", "libavutil.60.dylib", "libswscale.9.dylib", "libswresample.6.dylib")
+                else listOf("avcodec-62.dll", "avformat-62.dll", "avutil-60.dll", "swscale-9.dll", "swresample-6.dll")
+            for (gone in left) {
                 assertNull("$gone is left out", javaClass.classLoader.getResource(dir + gone))
             }
-            for (kept in listOf("avcodec-62.dll", "avformat-62.dll", "avutil-60.dll", "swscale-9.dll", "swresample-6.dll")) {
+            for (kept in ships) {
                 assertNotNull("$kept ships", javaClass.classLoader.getResource(dir + kept))
             }
         }

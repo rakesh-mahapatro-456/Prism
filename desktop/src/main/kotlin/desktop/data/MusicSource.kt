@@ -145,12 +145,35 @@ class YouTubeMusicSource(
 
     override suspend fun artist(id: String): ArtistPage = ytm.artist(id)
 
+    /**
+     * Fork fix: YouTube Music sends a playlist 100 songs at a time; the page only had the first 100 (a 366-song playlist
+     * showed 100). The rest follow here, with their slots (setVideoIds) so a song past 100 can still be removed.
+     * A token seen before, or a page with nothing new, ends it; a page that fails keeps what came so far.
+     */
+    private suspend fun withEveryPage(first: CollectionPage, limit: Int = 5_000): CollectionPage {
+        var token = first.continuation ?: return first
+        val songs = first.songs.toMutableList()
+        val slots = first.setVideoIds.toMutableMap()
+        val editable = first.setVideoIds.isNotEmpty()
+        val ids = songs.mapTo(HashSet()) { it.id }
+        val seen = HashSet<String>()
+        while (songs.size < limit && seen.add(token)) {
+            val chunk = runCatching { ytm.playlistPage(token) }.getOrNull() ?: break
+            val fresh = chunk.songs.filter { ids.add(it.id) }
+            if (fresh.isEmpty()) break
+            songs += fresh
+            if (editable) slots += chunk.setVideoIds
+            token = chunk.next ?: break
+        }
+        return first.copy(songs = songs, setVideoIds = slots, continuation = null)
+    }
+
     override suspend fun playlist(id: String): CollectionPage {
         val cleanId = id.removePrefix("VL")
         val direct = runCatching { ytm.playlist(cleanId) }
         val page = direct.getOrNull()
         if (page != null && (page.songs.isNotEmpty() || !cleanId.startsWith("RD"))) {
-            return page
+            return withEveryPage(page)
         }
         if (cleanId.startsWith("RD")) {
             val next = runCatching { ytm.next(videoId = null, playlistId = cleanId) }.getOrNull()

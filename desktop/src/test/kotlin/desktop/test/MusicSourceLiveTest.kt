@@ -68,4 +68,17 @@ class MusicSourceLiveTest {
         assertTrue("Expected playlist title", page.title.isNotBlank())
         assertTrue("Expected playlist tracks", page.songs.isNotEmpty())
     }
+
+    /** Fork fix: a playlist longer than YouTube Music's first page (100 songs) comes whole, not cut at 100. */
+    @Test
+    fun aLongPlaylistComesWhole() = runBlocking {
+        val lists = ytm.search("top 500 songs of all time", SearchFilter.PLAYLISTS).items.filterIsInstance<PlaylistItem>()
+        val long = lists.take(6).firstOrNull { runCatching { ytm.playlist(it.id).continuation }.getOrNull() != null }
+        org.junit.Assume.assumeTrue("no playlist past one page found", long != null)
+        val firstPage = ytm.playlist(long!!.id).songs.size
+        val page = source.playlist(long.id)
+        assertTrue("expected more than the first page ($firstPage), got ${page.songs.size}", page.songs.size > firstPage)
+        assertEquals(null, page.continuation)
+    }
 }
+
