@@ -330,6 +330,12 @@ fun main(args: Array<String>) {
                 offline.musicSource(musicSource, signedIn = { signIn.account.value != null }) { database?.read { db -> db.songs().liked() }?.map { it.toSong() }.orEmpty() }
             }
             val player = remember { createPlayerController(net, settingsRepo, inner, ytm, loudness, heard, corrections, eqPresets, podcasts, dataDir, database, offline = offline, sing = singParts.sing).also { shutdown.player.set(it as? AutoCloseable) } }
+            // Mac port: the last queue back (paused) at launch, kept as it changes and at exit (desktop.player.QueueMemory).
+            LaunchedEffect(player) {
+                val memory = desktop.player.QueueMemory(File(dataDir, "queue.json"))
+                memory.restore(player)
+                memory.follow(player, appScope)
+            }
             LaunchedEffect(player, offline) { offline.watch(player, this) }
             // desktop/sing (B44, B45): Sing on the player's decks, and song recognition by the search box (the microphone
             // is opened only when the listener asks; fingerprints kept offline are looked up a little after start).

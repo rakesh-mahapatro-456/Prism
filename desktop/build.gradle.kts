@@ -494,6 +494,23 @@ compose.desktop {
                 bundleID = "com.prism.music.desktop"
                 appCategory = "public.app-category.music"
                 if (file("icons/prism.icns").isFile) iconFile.set(file("icons/prism.icns"))
+                // Local network (Handoff, sync, casting: Bonjour types it looks for) and the microphone (voice search,
+                // song recognition): macOS asks the user once and needs the reasons written in the app.
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>Prism finds your phone, speakers and TVs on your Wi-Fi to move music between them.</string>
+                        <key>NSBonjourServices</key>
+                        <array>
+                            <string>_prismconnect._tcp</string>
+                            <string>_prismsync._tcp</string>
+                            <string>_prismlisten._tcp</string>
+                            <string>_googlecast._tcp</string>
+                        </array>
+                        <key>NSMicrophoneUsageDescription</key>
+                        <string>Prism listens only while you search by voice or ask it to recognize a song.</string>
+                    """.trimIndent()
+                }
             }
         }
     }

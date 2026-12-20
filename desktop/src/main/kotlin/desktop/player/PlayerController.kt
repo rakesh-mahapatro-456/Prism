@@ -23,6 +23,8 @@ interface PlayerController {
     fun playTapped(songs: List<Song>, index: Int, source: QueueSource = QueueSource.NONE) = playList(songs, index, source)
     /** Autoplay's suggestions at the end of the queue (Add to queue's songs go in before them). */
     fun addAutoplay(songs: List<Song>) = addToQueue(songs)
+    /** Mac port: the queue saved at the last quit, back paused at [startMs] of [index] (desktop.player.QueueMemory). */
+    fun restoreQueue(songs: List<Song>, index: Int, startMs: Long) {}
     fun playNext(songs: List<Song>)
     fun addToQueue(songs: List<Song>)
     fun removeAt(index: Int)

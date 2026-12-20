@@ -284,6 +284,14 @@ class DesktopPlayer(
 
     override fun playQueue(songs: List<Song>, startIndex: Int, startMs: Long) = post { newQueue { startList(songs, startIndex, startMs, QueueSource.NONE, asked = false) } }
 
+    // Mac port: the last queue back, paused, only when nothing was started meanwhile (a link or file opened at launch).
+    override fun restoreQueue(songs: List<Song>, index: Int, startMs: Long) = post {
+        if (songs.isEmpty() || queue.current != null) return@post
+        source = QueueSource.NONE
+        queue.set(songs, index.coerceIn(0, songs.lastIndex), false)
+        startCurrent(startMs.coerceAtLeast(0), play = false)
+    }
+
     override fun playList(songs: List<Song>, startIndex: Int, source: QueueSource, shuffle: Boolean) =
         post { newQueue { startList(songs, startIndex, 0, source, asked = shuffle) } }
 
