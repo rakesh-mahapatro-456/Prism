@@ -11,6 +11,8 @@ import java.io.File
 internal object SignInPaths {
     fun dataDir(): File {
         System.getProperty("prism.data")?.takeIf { it.isNotBlank() }?.let { return File(it) }
+        // Mac port: the same folder as everything else (desktop.data.DesktopPaths), never a Windows-style AppData.
+        if (System.getProperty("os.name").orEmpty().startsWith("Mac")) return desktop.data.DesktopPaths.resolve()
         val local = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
             ?: File(System.getProperty("user.home", "."), "AppData/Local").path
         return File(local, "Prism")

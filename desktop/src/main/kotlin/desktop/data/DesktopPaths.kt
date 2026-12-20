@@ -30,8 +30,11 @@ object DesktopPaths {
         property: String? = System.getProperty(DATA_PROPERTY),
         localAppData: String? = System.getenv("LOCALAPPDATA"),
         home: String = System.getProperty("user.home", "."),
+        os: String = System.getProperty("os.name").orEmpty(),
     ): File = when {
         !property.isNullOrBlank() -> File(property)
+        // Mac port: the Mac's place for an app's own data (kept by Time Machine, not shown in the home folder).
+        os.startsWith("Mac") -> File(home, "Library/Application Support/Prism")
         !localAppData.isNullOrBlank() -> File(localAppData, "Prism")
         else -> File(home, ".prism")
     }

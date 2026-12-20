@@ -3,7 +3,7 @@ package desktop.signin.connect
 import com.prism.music.sync.control.SyncAccount
 import com.prism.music.sync.control.SyncPairings
 import com.prism.music.sync.control.SyncPeer
-import desktop.signin.Dpapi
+import desktop.signin.platformProtector
 import desktop.signin.Protector
 import desktop.signin.SealedFile
 import desktop.signin.SignInPaths
@@ -22,7 +22,7 @@ import java.util.UUID
  */
 class PairingStore(
     dataDir: File = SignInPaths.dataDir(),
-    protector: Protector = Dpapi("connect-pairings"),
+    protector: Protector = platformProtector("connect-pairings"),
 ) {
     /**
      * [sync]: a sync pairing too (plan-sync.md section Q): set after the phone's sign-in, or a pairing from Settings →

@@ -36,6 +36,7 @@ import org.bytedeco.ffmpeg.global.avutil.AVERROR_EOF
 import org.bytedeco.ffmpeg.global.avutil.av_rescale
 import org.bytedeco.ffmpeg.global.avutil.AVMEDIA_TYPE_VIDEO
 import org.bytedeco.ffmpeg.global.avutil.AV_HWDEVICE_TYPE_D3D11VA
+import org.bytedeco.ffmpeg.global.avutil.AV_HWDEVICE_TYPE_VIDEOTOOLBOX
 import org.bytedeco.ffmpeg.global.avutil.AV_NOPTS_VALUE
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_BGRA
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_NONE
@@ -323,7 +324,7 @@ class VideoStream(
         avcodec_parameters_to_context(c, par)
         if (tryHardware) runCatching { hwFormatFor(codec) }.getOrNull()?.let { pix ->
             val dev = AVBufferRef(null as Pointer?)
-            if (av_hwdevice_ctx_create(dev, AV_HWDEVICE_TYPE_D3D11VA, null as String?, null, 0) >= 0) {
+            if (av_hwdevice_ctx_create(dev, HW_DEVICE, null as String?, null, 0) >= 0) {
                 hwDevice = dev
                 hwFormat = pix
                 c.hw_device_ctx(av_buffer_ref(dev))
@@ -345,7 +346,7 @@ class VideoStream(
         var i = 0
         while (true) {
             val cfg = avcodec_get_hw_config(codec, i++) ?: return null
-            if (cfg.device_type() == AV_HWDEVICE_TYPE_D3D11VA && (cfg.methods() and AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) != 0) return cfg.pix_fmt()
+            if (cfg.device_type() == HW_DEVICE && (cfg.methods() and AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) != 0) return cfg.pix_fmt()
         }
     }
 
@@ -476,6 +477,9 @@ class VideoStream(
     companion object {
         /** What [refuseHardware] stands for: an error from Windows' decoder (AVERROR(EINVAL)). */
         private const val AVERROR_HW_REFUSED = -22
+        /** The computer's own video decoder: Windows' D3D11, or (Mac port) Apple's VideoToolbox. */
+        private val HW_DEVICE =
+            if (System.getProperty("os.name").orEmpty().startsWith("Mac")) AV_HWDEVICE_TYPE_VIDEOTOOLBOX else AV_HWDEVICE_TYPE_D3D11VA
         /** Failed reads in a row before a video stops. */
         private const val MAX_READ_ERRORS = 4
         /** The largest picture side, and the most pixels, a frame is scaled to (a hostile file can't ask for more). */
@@ -497,8 +501,11 @@ class VideoStream(
         /** Frames decoded ahead of the clock. */
         const val QUEUE = 3
         private const val POOL = 4
-        /** AVERROR(EAGAIN): EAGAIN is 11 in FFmpeg's Windows (MinGW) build; the presets don't carry the macro. */
-        internal const val AVERROR_EAGAIN = -11
+        /**
+         * AVERROR(EAGAIN): EAGAIN is 11 in FFmpeg's Windows (MinGW) build; the presets don't carry the macro.
+         * Mac port: it is 35 on macOS (BSD errno), and a decoder that took -35 for an error stopped every video.
+         */
+        @JvmField internal val AVERROR_EAGAIN = if (System.getProperty("os.name").orEmpty().startsWith("Mac")) -35 else -11
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
         /** Windows' own decoder first (D3D11), unless `-Dprism.videoHardware=false` (measures, a misbehaving driver). */

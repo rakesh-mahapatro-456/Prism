@@ -202,6 +202,12 @@ class EdgeBrowser(
 
         /** Edge where Windows put it, else Chrome; null when neither is on this computer. */
         fun installedBrowser(): File? {
+            // Mac port: Chrome, then Edge, then Brave, in /Applications or the user's own Applications folder.
+            if (System.getProperty("os.name").orEmpty().startsWith("Mac")) {
+                val apps = listOf("/Applications", System.getProperty("user.home", "") + "/Applications")
+                val names = listOf("Google Chrome", "Microsoft Edge", "Brave Browser")
+                return names.flatMap { n -> apps.map { File("$it/$n.app/Contents/MacOS/$n") } }.firstOrNull { it.canExecute() }
+            }
             val roots = listOfNotNull(System.getenv("ProgramFiles(x86)"), System.getenv("ProgramFiles"), System.getenv("LOCALAPPDATA"))
             val paths = roots.map { "$it\\Microsoft\\Edge\\Application\\msedge.exe" } + roots.map { "$it\\Google\\Chrome\\Application\\chrome.exe" }
             return paths.map(::File).firstOrNull { it.isFile }

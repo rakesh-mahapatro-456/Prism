@@ -37,7 +37,7 @@ object Licenses {
         Library("Javet", "Sam Cao", "Apache-2.0", listOf("apache-2.0"), "https://github.com/caoccao/Javet",
             listOf("com.caoccao.javet:javet")),
         Library("V8 (inside Javet)", "The V8 project authors", "BSD-3-Clause", listOf("v8"), "https://v8.dev",
-            listOf("com.caoccao.javet:javet-v8-windows-x86_64")),
+            listOf("com.caoccao.javet:javet-v8-windows-x86_64", "com.caoccao.javet:javet-v8-macos-arm64")),
         Library("Concentus (Opus decoder)", "Logan Stromberg, the Opus authors", "BSD-3-Clause", listOf("concentus"),
             "https://github.com/lostromb/concentus", listOf("io.github.jaredmdobson:concentus")),
         // The POM says Apache-2.0; the decoder it was forked from (JAAD by in-somnia) was given to the public domain.

@@ -500,7 +500,7 @@ fun main(args: Array<String>) {
                     val store = com.prism.music.data.spotify.SpotifyStore(
                         auth = desktop.services.SealedPrefs(
                             File(File(dataDir, "accounts"), "${com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS}.bin"),
-                            desktop.signin.Dpapi(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS),
+                            desktop.signin.platformProtector(com.prism.music.data.spotify.SpotifyStore.AUTH_PREFS),
                         ),
                         prefs = android.content.FilePrefs(File(File(dataDir, "prefs"), "${com.prism.music.data.spotify.SpotifyStore.PREFS}.json")),
                         box = desktop.spotify.DesktopSpotify.PlainBox,
@@ -521,7 +521,7 @@ fun main(args: Array<String>) {
                         // desktop/spotify-web (B7): "Sign in to Spotify" through Edge or Chrome, its cookies sealed (DPAPI).
                         web = desktop.spotify.SpotifyWebSession(
                             desktop.spotify.SpotifyCookieJar(
-                                File(File(dataDir, "accounts"), desktop.spotify.SpotifyCookieJar.FILE), desktop.signin.Dpapi("spotify_web"),
+                                File(File(dataDir, "accounts"), desktop.spotify.SpotifyCookieJar.FILE), desktop.signin.platformProtector("spotify_web"),
                             ),
                             // Profiles a crash left are deleted before its first start (EdgeBrowser.open), never while one is open.
                             desktop.web.EdgeBrowser(File(dataDir, "web")),

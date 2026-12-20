@@ -30,6 +30,9 @@ object TestMedia {
         // In the output's folder: HLS writes its init segment beside the playlist only by working there.
         val p = ProcessBuilder(cmd).directory(out.parentFile).redirectErrorStream(true).start()
         val log = p.inputStream.bufferedReader().readText()
+        // Mac port: macOS's FFmpeg build has no libvorbis encoder. Prism plays Ogg with JOrbis, so only the making of
+        // the test file is missing: the test is skipped there, not failed.
+        org.junit.Assume.assumeFalse("this FFmpeg can't make $name: $log", "Unknown encoder" in log)
         check(p.waitFor(120, TimeUnit.SECONDS) && p.exitValue() == 0) { "ffmpeg failed for $name: $log" }
         check(out.isFile) { "ffmpeg made no $name: $log" }
         return out

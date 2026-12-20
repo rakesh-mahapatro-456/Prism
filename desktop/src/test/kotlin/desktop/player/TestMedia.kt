@@ -28,6 +28,9 @@ object TestMedia {
                 fail("FFmpeg is needed on PATH to make the test sound: $e"); throw e
             }
             val out = p.inputStream.bufferedReader().readText()
+            // Mac port: Homebrew's FFmpeg has no libvorbis encoder; Prism plays Ogg with JOrbis, so only the test file
+            // can't be made there: skipped, not failed.
+            org.junit.Assume.assumeFalse("this FFmpeg can't make $name: $out", "Unknown encoder" in out)
             if (p.waitFor() != 0 || !f.isFile) fail("FFmpeg couldn't make $name: $out")
         }
         f

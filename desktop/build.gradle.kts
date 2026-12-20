@@ -15,8 +15,15 @@ plugins {
 
 kotlin { jvmToolchain(17) }
 
-/** desktop/picture: the trimmed copy of FFmpeg's Windows natives the app ships (ffmpegNatives). */
-val FFMPEG_NATIVES_SHIPPED = "ffmpeg-8.1.2-1.5.14-windows-x86_64-prism.jar"
+/** Mac port: the build packs the natives of the computer it runs on (Apple-silicon Mac, else Windows x64). */
+val hostMac = System.getProperty("os.name").orEmpty().startsWith("Mac")
+/** JavaCPP's name for the natives (bytedeco classifier). */
+val NATIVE_CLASSIFIER = if (hostMac) "macosx-arm64" else "windows-x86_64"
+/** Javet's V8 artifact for this computer. */
+val JAVET_V8 = if (hostMac) "javet-v8-macos-arm64" else "javet-v8-windows-x86_64"
+
+/** desktop/picture: the trimmed copy of FFmpeg's natives the app ships (ffmpegNatives). */
+val FFMPEG_NATIVES_SHIPPED = "ffmpeg-8.1.2-1.5.14-$NATIVE_CLASSIFIER-prism.jar"
 
 // The desktop's exported schema (desktop/schemas), checked against the phone's app/schemas by DatabaseSchemaTest.
 room { schemaDirectory("$projectDir/schemas") }
@@ -422,7 +429,7 @@ dependencies {
     graalSpike("org.graalvm.polyglot:polyglot:23.1.2")
     graalSpike("org.graalvm.polyglot:js-community:23.1.2")
     implementation("com.caoccao.javet:javet:6.0.4")
-    implementation("com.caoccao.javet:javet-v8-windows-x86_64:6.0.4")
+    implementation("com.caoccao.javet:$JAVET_V8:6.0.4")
     // The player's decoders, pure Java (plan D3): Opus (BSD-3) and AAC (Apache-2.0; not FDK-AAC).
     implementation("io.github.jaredmdobson:concentus:1.0.2")
     implementation("com.tianscar.javasound:jaad:0.9.4")
@@ -440,10 +447,10 @@ dependencies {
     // presets (Apache-2.0), the LGPL build of FFmpeg (LGPL-3.0-or-later; never the "-gpl" one), Windows x64 natives
     // only. The app ships them trimmed (ffmpegNatives, below); the tests take the whole jar (its ffmpeg.exe makes clips).
     implementation("org.bytedeco:javacpp:1.5.14")
-    implementation("org.bytedeco:javacpp:1.5.14:windows-x86_64")
+    implementation("org.bytedeco:javacpp:1.5.14:$NATIVE_CLASSIFIER")
     implementation("org.bytedeco:ffmpeg:8.1.2-1.5.14")
     runtimeOnly(files(layout.buildDirectory.file("ffmpeg-natives/$FFMPEG_NATIVES_SHIPPED")).builtBy("ffmpegNatives"))
-    testRuntimeOnly("org.bytedeco:ffmpeg:8.1.2-1.5.14:windows-x86_64")
+    testRuntimeOnly("org.bytedeco:ffmpeg:8.1.2-1.5.14:$NATIVE_CLASSIFIER")
     // desktop/offline (B25-B27): Ogg Vorbis files (JOrbis, LGPL-2.0-or-later) and your files' tags (JAudiotagger, LGPL-2.1).
     implementation("org.jcraft:jorbis:0.0.17")
     implementation("net.jthink:jaudiotagger:3.0.1")
@@ -469,7 +476,7 @@ compose.desktop {
     application {
         mainClass = "desktop.app.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            if (hostMac) targetFormats(TargetFormat.Dmg) else targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Prism"
             packageVersion = msiVersionOf(prismVersion)
             vendor = "Yigder"
@@ -482,6 +489,12 @@ compose.desktop {
             // folder, and the default (%LOCALAPPDATA%\Prism) is the data folder: the library and the sign-in would go too.
             // One folder name only: the installer tool refuses a nested one for a per-user install (ICE64).
             windows { installationPath = "PrismApp"; iconFile.set(file("icons/prism.ico")); menuGroup = "Prism"; upgradeUuid = "6f1b8c1e-3d0a-4c55-9a77-2b0b3f8e9a10"; shortcut = true; perUserInstall = true }
+            // Mac port: Prism.app in a .dmg. The data stays in ~/Library/Application Support/Prism (desktop.data.DesktopPaths).
+            macOS {
+                bundleID = "com.prism.music.desktop"
+                appCategory = "public.app-category.music"
+                if (file("icons/prism.icns").isFile) iconFile.set(file("icons/prism.icns"))
+            }
         }
     }
 }
@@ -668,13 +681,15 @@ sourceSets.main { kotlin.srcDir(genIconPacks) }
 // desktop/picture: FFmpeg's Windows natives as shipped, without what Prism never loads: the filters and devices
 // (avfilter, avdevice and their JNI parts) and the command-line programs (ffmpeg.exe, ffprobe.exe), about 11 MB.
 val ffmpegNativesFull by configurations.creating { isTransitive = false }
-dependencies { ffmpegNativesFull("org.bytedeco:ffmpeg:8.1.2-1.5.14:windows-x86_64") }
+dependencies { ffmpegNativesFull("org.bytedeco:ffmpeg:8.1.2-1.5.14:$NATIVE_CLASSIFIER") }
 val ffmpegNatives by tasks.registering(Jar::class) {
     archiveFileName.set(FFMPEG_NATIVES_SHIPPED)
     destinationDirectory.set(layout.buildDirectory.dir("ffmpeg-natives"))
     from({ ffmpegNativesFull.map { zipTree(it) } })
     exclude(
         "**/avfilter-*", "**/avdevice-*", "**/jniavfilter*", "**/jniavdevice*", "**/ffmpeg.exe", "**/ffprobe.exe",
+        // Mac port: the same parts in the macOS jar (libavfilter.N.dylib, and the two programs without .exe).
+        "**/libavfilter*", "**/libavdevice*", "**/libjniavfilter*", "**/libjniavdevice*", "**/macosx-arm64/ffmpeg", "**/macosx-arm64/ffprobe",
         "META-INF/native-image/*/jniavfilter/**", "META-INF/native-image/*/jniavdevice/**",
     )
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -686,7 +701,7 @@ val shippedFfmpegTest by tasks.registering(Test::class) {
     description = "FFmpeg from the shipped (trimmed) natives only"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().output + sourceSets.main.get().runtimeClasspath +
-        configurations.testRuntimeClasspath.get().filter { !it.name.startsWith("ffmpeg-8.1.2-1.5.14-windows") }
+        configurations.testRuntimeClasspath.get().filter { !it.name.startsWith("ffmpeg-8.1.2-1.5.14-$NATIVE_CLASSIFIER") }
     useJUnit()
     filter { includeTestsMatching("desktop.video.ShippedFfmpegCheck") }
     systemProperty("prism.data", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
@@ -746,7 +761,8 @@ dependencies { ortFull("com.microsoft.onnxruntime:onnxruntime:1.31.0") }
 // it's repacked with only its Windows x64 libraries and without any signature files (a repacked jar isn't signed).
 val ortSha256 = "d3f903af31fe8f01300adb6b2b67297aa5bee7895909afc32e76ef29a3921149"
 val ortWindowsJar by tasks.registering(Jar::class) {
-    archiveFileName.set("onnxruntime-1.31.0-win-x64.jar")
+    // Mac port: the same jar with the Apple-silicon natives (osx-aarch64) on a Mac.
+    archiveFileName.set(if (hostMac) "onnxruntime-1.31.0-osx-aarch64.jar" else "onnxruntime-1.31.0-win-x64.jar")
     destinationDirectory.set(layout.buildDirectory.dir("onnxruntime"))
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     inputs.property("ortSha256", ortSha256)
@@ -755,7 +771,7 @@ val ortWindowsJar by tasks.registering(Jar::class) {
         check(sha == ortSha256) { "onnxruntime-1.31.0.jar isn't the one checked (SHA-256 $sha)" }
     }
     from({ zipTree(ortFull.singleFile) }) {
-        exclude { it.path.startsWith("ai/onnxruntime/native/") && !it.path.startsWith("ai/onnxruntime/native/win-x64") }
+        exclude { it.path.startsWith("ai/onnxruntime/native/") && !it.path.startsWith(if (hostMac) "ai/onnxruntime/native/osx-aarch64" else "ai/onnxruntime/native/win-x64") }
         exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/*.EC")
     }
 }

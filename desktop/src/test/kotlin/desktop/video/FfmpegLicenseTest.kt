@@ -23,9 +23,12 @@ class FfmpegLicenseTest {
     fun onlyWindowsNatives() {
         val jars = System.getProperty("java.class.path").split(java.io.File.pathSeparator).map { java.io.File(it).name }
         val natives = jars.filter { it.startsWith("ffmpeg-") || it.startsWith("javacpp-") }
-        assertTrue(natives.toString(), natives.any { it.endsWith("-windows-x86_64.jar") })
+        // Mac port: a Mac build carries the Apple-silicon natives only, a Windows build the Windows x64 ones.
+        val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
+        assertTrue(natives.toString(), natives.any { it.endsWith(if (mac) "-macosx-arm64.jar" else "-windows-x86_64.jar") })
         assertFalse("no GPL build: $natives", natives.any { it.contains("-gpl") })
-        for (other in listOf("linux", "macosx", "android", "ios", "windows-x86.jar")) assertFalse("$other: $natives", natives.any { it.contains(other) })
+        val others = if (mac) listOf("linux", "windows", "android", "ios", "macosx-x86_64") else listOf("linux", "macosx", "android", "ios", "windows-x86.jar")
+        for (other in others) assertFalse("$other: $natives", natives.any { it.contains(other) })
     }
 
     @Test

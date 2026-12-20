@@ -114,6 +114,9 @@ class FileLyricsTest {
     }
 
     @Test fun aFileThatIsPlayingIsLeftAsItIs() {
+        // Mac port: Windows locks a playing file and Prism leaves it; a Mac doesn't, and the write (a side file moved
+        // into place) is safe while it plays, so this Windows rule isn't checked there.
+        org.junit.Assume.assumeFalse("Windows-only file locking", System.getProperty("os.name").orEmpty().startsWith("Mac"))
         val f = small("playing.flac", "-c:a", "flac")
         val before = f.readBytes()
         FileSource(f).use {

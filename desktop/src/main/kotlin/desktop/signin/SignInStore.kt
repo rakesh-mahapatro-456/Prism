@@ -133,7 +133,7 @@ sealed interface SignInResult {
 class SignInStore(
     private val settings: SettingsRepository,
     dataDir: File = SignInPaths.dataDir(),
-    protector: Protector = Dpapi("sign-in"),
+    protector: Protector = platformProtector("sign-in"),
 ) {
     private val sealed = SealedFile(File(dataDir, FILE), MAGIC, protector)
     private val _account = MutableStateFlow<Account?>(null)
