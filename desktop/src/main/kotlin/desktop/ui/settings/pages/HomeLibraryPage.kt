@@ -354,7 +354,11 @@ private fun CustomizeHomeSheet(ctx: PageContext, onDismiss: () -> Unit) {
             tr(R.string.speed_dial_your_plays_first), s.behavior.speedDialYoursFirst,
             info = tr(R.string.d_override_speed_dial_plays_first_info), changed = s.behavior.speedDialYoursFirst != d.behavior.speedDialYoursFirst,
         ) { prefs.setSpeedDialYoursFirst(it) }
-        SwitchRow(tr(R.string.customize_button_on_home), s.home.customizeButton, changed = s.home.customizeButton != d.home.customizeButton) { prefs.setHomeCustomizeButton(it) }
+        // Mac port: both of the phone's Customize buttons, at the top of Home and at its end.
+        SwitchRow(
+            tr(R.string.customize_button_at_the_top), s.home.customizeTopButton, changed = s.home.customizeTopButton != d.home.customizeTopButton,
+        ) { prefs.setHomeCustomizeTopButton(it) }
+        SwitchRow(tr(R.string.customize_button_at_the_bottom), s.home.customizeButton, changed = s.home.customizeButton != d.home.customizeButton) { prefs.setHomeCustomizeButton(it) }
     }
 }
 

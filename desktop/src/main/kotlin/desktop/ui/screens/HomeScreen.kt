@@ -323,10 +323,23 @@ private fun HomeTopRow(greeting: String, dateLabel: String, showGreeting: Boolea
             )
             if (settings.home.continueLine) ContinueLine(recent, onNavigate)
         } else Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier.padding(top = 4.dp).clip(shapes.hintPill).background(colors.hintPillBg).padding(horizontal = 12.dp, vertical = 7.dp),
-        ) {
-            Text(tr(R.string.d_home_shortcuts_hint), style = MaterialTheme.typography.labelMedium, color = colors.hintPillText)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.padding(top = 4.dp).clip(shapes.hintPill).background(colors.hintPillBg).padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(tr(R.string.d_home_shortcuts_hint), style = MaterialTheme.typography.labelMedium, color = colors.hintPillText)
+            }
+            // Mac port: the phone's "Customize button at the top" (on by default): only the one at the end of Home showed,
+            // below every section.
+            if (settings.home.customizeTopButton) {
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.padding(top = 4.dp).clip(CircleShape).background(colors.hintPillBg)
+                        .clickable { onNavigate(Route.Settings(CUSTOMIZE_PAGE)) }.padding(8.dp).testTag("home_customize_top"),
+                ) {
+                    Icon(PhoneIcons.Customize, tr(R.string.customize_home), Modifier.size(18.dp), tint = colors.hintPillText)
+                }
+            }
         }
     }
 }
