@@ -65,6 +65,10 @@ internal class AppShutdown(
     }
 
     private fun step(what: String, block: () -> Unit) {
+        val start = System.nanoTime()
         runCatching(block).onFailure { log("at exit, couldn't $what: $it") }
+        // Mac port: each step's time, so a slow quit names the step that held it.
+        val ms = (System.nanoTime() - start) / 1_000_000
+        if (ms >= 200) log("at exit, $what took $ms ms")
     }
 }

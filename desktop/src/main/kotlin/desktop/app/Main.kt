@@ -654,6 +654,8 @@ fun main(args: Array<String>) {
 
             // The lock is let go by the shutdown, after the database is closed.
             fun quitApp() = exitApplication()
+            // Mac port: ⌘Q hides the windows first, then quits the same way (desktop.os.MacWindow).
+            LaunchedEffect(Unit) { desktop.os.MacWindow.quitThrough(::quitApp) }
 
             fun closeMainWindow() {
                 when (windowCloseAction(settingsRepo.keepPlayingInTray)) {

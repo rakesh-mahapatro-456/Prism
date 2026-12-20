@@ -29,4 +29,19 @@ object MacWindow {
         root.putClientProperty("apple.awt.transparentTitleBar", true)
         root.putClientProperty("apple.awt.windowTitleVisible", false)
     }
+
+    /**
+     * ⌘Q, the Dock's Quit and the app menu's Quit: every window is hidden at once (Prism looks gone), then [quit] runs
+     * Prism's own way out (the player stops, the history and the database close), which takes a second or two.
+     * Without this, macOS's default quit calls System.exit with the window still up while the closing runs.
+     */
+    fun quitThrough(quit: () -> Unit) {
+        if (!isMac) return
+        runCatching {
+            java.awt.Desktop.getDesktop().setQuitHandler { _, _ ->
+                Window.getWindows().forEach { it.isVisible = false }
+                quit()
+            }
+        }.onFailure { System.err.println("mac: couldn't take over Quit: $it") }
+    }
 }
