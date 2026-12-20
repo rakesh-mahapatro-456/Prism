@@ -131,7 +131,8 @@ fun DesktopTitleBar(
             .pointerInput(onToggleMaximize) {
                 detectTapGestures(onDoubleTap = { onToggleMaximize() })
             }
-            .padding(start = 14.dp),
+            // Mac port: room for macOS's red, yellow and green buttons on the left.
+            .padding(start = if (desktop.os.MacWindow.isMac) desktop.os.MacWindow.TRAFFIC_LIGHTS_WIDTH_DP.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PrismLogo(size = 14.dp)
@@ -177,9 +178,12 @@ fun DesktopTitleBar(
             )
         }
         Spacer(Modifier.width(6.dp))
-        CaptionButton(PrismIcons.Minimize, tr(R.string.d_minimize), fg, onMinimize)
-        CaptionButton(PrismIcons.Maximize, tr(R.string.d_maximize), fg, onToggleMaximize)
-        CaptionButton(PrismIcons.Close, tr(R.string.close), fg, onClose)
+        // Mac port: macOS draws its own buttons (desktop.os.MacWindow); these are Windows' caption buttons.
+        if (!desktop.os.MacWindow.isMac) {
+            CaptionButton(PrismIcons.Minimize, tr(R.string.d_minimize), fg, onMinimize)
+            CaptionButton(PrismIcons.Maximize, tr(R.string.d_maximize), fg, onToggleMaximize)
+            CaptionButton(PrismIcons.Close, tr(R.string.close), fg, onClose)
+        } else Spacer(Modifier.width(8.dp))
     }
 }
 

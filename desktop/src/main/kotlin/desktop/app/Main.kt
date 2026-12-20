@@ -167,6 +167,8 @@ internal fun windowCloseAction(keepPlayingInTray: Boolean): WindowCloseAction =
     if (keepPlayingInTray) WindowCloseAction.HIDE_TO_TRAY else WindowCloseAction.QUIT
 
 fun main(args: Array<String>) {
+    // Mac port: "Prism" in the menu bar and the Dock, before AWT starts.
+    desktop.os.MacWindow.nameTheApp()
     // Before any window: RivaTuner's frame counter in Prism's process made its memory grow without end (OverlayHooks).
     desktop.os.OverlayHooks.keepOut()
     val dataDir = SingleInstance.defaultDataDir()
@@ -692,9 +694,11 @@ fun main(args: Array<String>) {
                             title = "Prism",
                             icon = AppIcon.painter,
                             state = windowState,
-                            undecorated = true,
+                            // Mac port: macOS's own frame, see-through (desktop.os.MacWindow), for the native buttons.
+                            undecorated = !desktop.os.MacWindow.isMac,
                             resizable = true,
                         ) { desktop.ui.theme.PrismWindowLocals {
+                          LaunchedEffect(window) { desktop.os.MacWindow.useNativeFrame(window) }
                           // A moving page background holds still while the window is minimized (the phone's "hidden").
                           androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.components.LocalHiddenByPlayer provides { windowState.isMinimized }) {
                             LaunchedEffect(window) {

@@ -85,6 +85,9 @@ class JmdnsFinder(private val bind: InetAddress, hostName: String) : ServiceFind
     }
 
     override fun advertise(type: String, name: String, port: Int, attrs: Map<String, String>): Closeable {
+        // Mac port: macOS's own Bonjour (mDNSResponder) owns mDNS there, and JmDNS's announcements didn't reach the
+        // phone; Apple's dns-sd tool registers the service with Bonjour instead. Browsing stays with JmDNS.
+        if (System.getProperty("os.name").orEmpty().startsWith("Mac")) MacBonjour.advertise(type, name.take(ServiceFinder.MAX_NAME), port, attrs)?.let { return it }
         val info = ServiceInfo.create(ServiceFinder.full(type), name.take(ServiceFinder.MAX_NAME), port, 0, 0, attrs)
         jmdns.registerService(info)
         return Closeable { runCatching { jmdns.unregisterService(info) } }
