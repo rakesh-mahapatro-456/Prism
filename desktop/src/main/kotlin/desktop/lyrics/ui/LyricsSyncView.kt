@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -203,7 +204,7 @@ fun LyricsSyncEditor(
         modifier.fillMaxSize().background(scheme.background)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown || confirmDiscard) return@onPreviewKeyEvent false
-                val c = SyncKeys.commandFor(e.key, e.isShiftPressed, e.isAltPressed, e.isCtrlPressed) ?: return@onPreviewKeyEvent false
+                val c = SyncKeys.commandFor(e.key, e.isShiftPressed, e.isAltPressed, if (desktop.os.MacWindow.isMac) e.isMetaPressed else e.isCtrlPressed) ?: return@onPreviewKeyEvent false
                 run(c)
                 true
             }

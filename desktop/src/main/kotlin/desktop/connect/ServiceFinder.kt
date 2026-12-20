@@ -74,6 +74,13 @@ class JmdnsFinder(private val bind: InetAddress, hostName: String) : ServiceFind
     private val jmdns: JmDNS = JmDNS.create(bind, hostName.filter { it.isLetterOrDigit() || it == '-' }.take(40).ifBlank { "prism-desktop" })
 
     override fun browse(type: String, onFound: (FoundService) -> Unit, onLost: (String) -> Unit): Closeable {
+        // Mac port: Bonjour browses too (desktop.connect.MacBonjour): JmDNS alone didn't hear the phone on a Mac.
+        val bonjour = if (System.getProperty("os.name").orEmpty().startsWith("Mac")) MacBonjour.browse(type, onFound, onLost) else null
+        val jm = browseJmdns(type, onFound, onLost)
+        return Closeable { runCatching { bonjour?.close() }; jm.close() }
+    }
+
+    private fun browseJmdns(type: String, onFound: (FoundService) -> Unit, onLost: (String) -> Unit): Closeable {
         val full = ServiceFinder.full(type)
         val listener = object : ServiceListener {
             override fun serviceAdded(event: ServiceEvent) { jmdns.requestServiceInfo(event.type, event.name, RESOLVE_MS) }

@@ -306,7 +306,19 @@ object Strings {
         } else {
             (englishBundle.strings[name] ?: name) to englishBundle.locale
         }
-        return if (args.isEmpty()) template else runCatching { String.format(locale, template, *args) }.getOrDefault(template)
+        val text = if (args.isEmpty()) template else runCatching { String.format(locale, template, *args) }.getOrDefault(template)
+        return if (desktop.os.MacWindow.isMac) macKeys(text) else text
+    }
+
+    /** Mac port: shortcut names as a Mac writes them (Ctrl → ⌘, Alt+/Alt ← → ⌥), as the shortcuts listen for them there. */
+    internal fun macKeys(text: String): String {
+        if (!text.contains("Ctrl") && !text.contains("Alt")) return text
+        return text
+            .replace(Regex("""\bCtrl\s*\+\s*"""), "⌘")
+            .replace(Regex("""\bCtrl\s"""), "⌘")
+            .replace(Regex("""\bCtrl\b"""), "⌘")
+            .replace(Regex("""\bAlt\s*\+\s*"""), "⌥")
+            .replace(Regex("""\bAlt\s(?=[←→↑↓])"""), "⌥")
     }
 }
 

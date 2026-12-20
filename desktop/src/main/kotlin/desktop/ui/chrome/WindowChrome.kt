@@ -473,7 +473,7 @@ private fun SidebarSearchBox(
                 .padding(horizontal = 5.dp, vertical = 1.dp),
         ) {
             Text(
-                text = "Ctrl K",
+                text = if (desktop.os.MacWindow.isMac) "⌘K" else "Ctrl K",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.sp),
                 color = colors.keycapText,
                 maxLines = 1,

@@ -635,7 +635,9 @@ fun main(args: Array<String>) {
             // Windows' media flyout, lock screen and media keys (no-op elsewhere or if Windows says no).
             DisposableEffect(player) {
                 val media = WindowsMedia.start(player)
-                onDispose { media?.close() }
+                // Mac port: Control Center's Now Playing, the media keys and AirPods (desktop.os.MacMedia).
+                val macMedia = desktop.os.MacMedia.start(player)
+                onDispose { media?.close(); macMedia?.close() }
             }
             // Checks: `-Dprism.autoplay="query"` plays the first song search finds, as a click on it would.
             LaunchedEffect(Unit) {
