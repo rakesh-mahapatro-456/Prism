@@ -40,12 +40,12 @@ class PlayerSetShotsTest {
         positionMs = 10_500, durationMs = 200_000L, format = "itag 251 opus 160 kbps 48 kHz", volume = 0f,
     )
 
-    private fun shot(name: String, s: AppSettings, lyricsOpen: Boolean = true) {
+    private fun shot(name: String, s: AppSettings, lyricsOpen: Boolean = true, height: Int = 860) {
         PlayerPageMemory.lyricsOpen = lyricsOpen
         // The controls kept on screen for the picture (by default they fade while the lyrics are open and the mouse rests).
         val kept = s.copy(view = s.view.copy(panelPlayer = com.prism.music.data.prefs.PanelPlayer.ALWAYS))
         val settings = if (lyricsOpen) kept else kept.copy(behavior = kept.behavior.copy(playerRemembersPage = true))
-        val scene = ImageComposeScene(1400, 860, Density(1f)) {
+        val scene = ImageComposeScene(1400, height, Density(1f)) {
             CompositionLocalProvider(LocalDesktopImageLoader provides images) {
                 PrismDesktopTheme(settings = settings, systemDark = settings.themeMode == ThemeMode.DARK) {
                     FullPlayerView(
@@ -89,6 +89,8 @@ class PlayerSetShotsTest {
             shot("buttons-apart-$m", base.copy(view = base.view.copy(buttonsPill = false), transportStyle = TransportStyle.GLYPHS, scrubberStyle = ScrubberStyle.BOLD))
             shot("queue-headings-lengths-$m", base.copy(view = base.view.copy(queueHeadings = true, queueLengths = true)))
             shot("lyric-under-cover-$m", base, lyricsOpen = false)
+            // Mac port: a short window with the lyrics closed: the cover gives way, the button row stays on screen.
+            shot("short-window-lyrics-closed-$m", base, lyricsOpen = false, height = 600)
         }
     }
 }

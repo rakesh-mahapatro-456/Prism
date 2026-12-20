@@ -348,7 +348,7 @@ fun FullPlayerView(
             PlayerBackground(song?.let { desktop.data.extras.OwnCovers.artOf(it) })
             if (canvasFull && canvasArt != null) desktop.canvas.CanvasLoop(
                 canvasArt, state.playing, Modifier.fillMaxSize(), desktop.canvas.CanvasPlace.WINDOW,
-                panelX = if (lyricsOpen) 0f else 0.5f, brightness = settings.behavior.canvas.brightness,
+                panelX = 0f, // Mac port: behind the player, which stays at the left brightness = settings.behavior.canvas.brightness,
             )
             if (viz != null && vizStyle == VisualizerStyle.GLOW) VisualizerGlow(viz, vizColor, Modifier.fillMaxSize())
         }
@@ -385,8 +385,7 @@ fun FullPlayerView(
             desktop.ui.player.QueueDj(state.djOn, state.djProgress, settings.djFlow, { on -> djToggle?.invoke(on) }) { f -> djPrefs?.setDjFlow(f) }
         }
         Row(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Move) { moves++ }) {
-            // Lyrics closed: the player sits in the middle of the room they leave.
-            if (!lyricsOpen) Spacer(Modifier.weight(1f))
+            // Mac port: lyrics closed, the player stays at the left (it sat in the middle of the room they leave).
             // Left column: the cover, the title and the deck under it.
             Box(
                 Modifier.width(columnWidth).fillMaxHeight().testTag("full_player_column")
@@ -428,7 +427,15 @@ fun FullPlayerView(
                                     videos, videoFound, positionNow, state.playing, box, videoLyrics, settings.reduceMotion, desktop.video.playerVideoButtons(videos),
                                 ) else desktop.video.NoMusicVideo(colors.fullPlayerMuted, box)
                             } else {
-                                PlayerCover(song, layout, coverSide, state.playing, viz, vizStyle, vizBrush, coverMouse, flight.value, canvasArt.takeIf { !canvasFull })
+                                // Mac port: the cover gives way when the window is short, so the deck under it (its buttons,
+                                // the queue's among them) always fits: the lyric line that shows with the lyrics closed
+                                // pushed the button row off the window's bottom.
+                                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                                    PlayerCover(
+                                        song, layout, minOf(coverSide, maxHeight, maxWidth), state.playing, viz, vizStyle, vizBrush, coverMouse, flight.value,
+                                        canvasArt.takeIf { !canvasFull },
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(22.dp))
                         }
@@ -864,8 +871,11 @@ private fun PlayerCover(
         when (layout) {
             PlayerLayout.VINYL -> VinylRecord(request, playing, settings.vinylTonearm, Modifier.fillMaxSize(), turntable = settings.player.tonearm == TonearmStyle.TURNTABLE)
             PlayerLayout.CASSETTE -> CassetteTape(request, playing, Modifier.fillMaxSize())
+            // Fork fix: the cover at the size it's drawn (a Retina screen's pixels), not the list's small thumbnail
+            // (60–226 px from YouTube Music), which was stretched blurry; video frames ask for maxres (hiResSharp).
             else -> CoverArt(
-                thumbnail = song?.let { desktop.data.extras.OwnCovers.artOf(it) }, seedKey = song?.title ?: "prism-full", shape = shape,
+                thumbnail = song?.let { desktop.data.extras.OwnCovers.artOf(it) }?.let { com.prism.music.data.model.hiResSharp(it, 1200) ?: it },
+                seedKey = song?.title ?: "prism-full", shape = shape,
                 modifier = Modifier.fillMaxSize().shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f)),
                 contentDescription = song?.title ?: tr(R.string.d_cover),
             )
