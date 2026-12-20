@@ -1,5 +1,6 @@
 package desktop.canvas
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -153,9 +154,26 @@ fun CanvasLoop(
                     VideoImage(picture, Modifier.fillMaxSize().blur(48.dp).testTag("canvas_surround"), VideoFit.CROP, sizesStream = false)
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
                     val panelW = maxHeight * picture.aspect
+                    val x = (maxWidth - panelW) * panelX.coerceIn(0f, 1f)
+                    // Mac port: a side of the panel not at the window's edge fades into the surround (with the player at
+                    // the left, its right edge cut across the title in a hard line).
+                    val fadeLeft = x.value > 1f
+                    val fadeRight = (x + panelW).value < maxWidth.value - 1f
                     VideoImage(
                         picture,
-                        Modifier.fillMaxHeight().width(panelW).offset(x = (maxWidth - panelW) * panelX.coerceIn(0f, 1f)).testTag("canvas_panel"),
+                        Modifier.fillMaxHeight().width(panelW).offset(x = x)
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                if (fadeLeft || fadeRight) drawRect(
+                                    Brush.horizontalGradient(
+                                        0f to (if (fadeLeft) Color.Transparent else Color.Black), 0.18f to Color.Black,
+                                        0.82f to Color.Black, 1f to (if (fadeRight) Color.Transparent else Color.Black),
+                                    ),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            }
+                            .testTag("canvas_panel"),
                         VideoFit.FIT,
                     )
                 }

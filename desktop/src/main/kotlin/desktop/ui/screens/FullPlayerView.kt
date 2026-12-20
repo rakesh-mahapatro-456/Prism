@@ -348,7 +348,8 @@ fun FullPlayerView(
             PlayerBackground(song?.let { desktop.data.extras.OwnCovers.artOf(it) })
             if (canvasFull && canvasArt != null) desktop.canvas.CanvasLoop(
                 canvasArt, state.playing, Modifier.fillMaxSize(), desktop.canvas.CanvasPlace.WINDOW,
-                panelX = 0f, // Mac port: behind the player, which stays at the left brightness = settings.behavior.canvas.brightness,
+                // Mac port: the player stays at the left, so with lyrics closed an upright video fills the empty right side
+                panelX = if (lyricsOpen) 0f else 1f, brightness = settings.behavior.canvas.brightness,
             )
             if (viz != null && vizStyle == VisualizerStyle.GLOW) VisualizerGlow(viz, vizColor, Modifier.fillMaxSize())
         }

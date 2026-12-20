@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -142,6 +143,15 @@ fun FullWindowView(
                     .testTag("full_window_cover_${artPick.name.lowercase()}"),
             ) {
                 CoverArt(art, song?.id ?: "prism-full", RectangleShape, Modifier.fillMaxSize())
+                // Mac port: the song's canvas plays in the cover's place, as on the phone's immersive player (it never
+                // showed here). Filling the screen, an upright loop shows whole in the middle over a blur of itself.
+                val canvasHub = desktop.canvas.LocalDesktopCanvas.current
+                val canvasArt = canvasHub?.shown?.collectAsState()?.value?.takeIf { canvasHub.following?.id == song?.id }
+                if (canvasArt != null) desktop.canvas.CanvasLoop(
+                    canvasArt, state.playing, Modifier.fillMaxSize().testTag("full_window_canvas"),
+                    if (fill) desktop.canvas.CanvasPlace.WINDOW else desktop.canvas.CanvasPlace.COVER,
+                    panelX = 0.5f, brightness = s.behavior.canvas.brightness,
+                )
             }
         }
         val place = s.immersiveLyrics
