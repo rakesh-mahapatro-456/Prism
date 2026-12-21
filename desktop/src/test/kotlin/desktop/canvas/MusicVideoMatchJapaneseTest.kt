@@ -1,5 +1,8 @@
 package desktop.canvas
 
+import com.prism.music.data.canvas.ClipRepository
+import com.prism.music.data.canvas.NoClip
+import com.prism.music.data.canvas.clipRow
 import com.prism.music.data.innertube.MusicVideoMatch
 import com.prism.music.data.model.ArtistRef
 import com.prism.music.data.model.Song
@@ -50,5 +53,12 @@ class MusicVideoMatchJapaneseTest {
         val s = song("Bohemian Rhapsody - Remastered 2011", "Queen", "UCiMhD4jzUqG-IgPzUmmytRQ", 355)
         assertFalse(MusicVideoMatch.sameTitle(s, video("Remastered 2011", "Queen", null, 355, "x")))
         assertTrue(MusicVideoMatch.sameTitle(song("夜に駆ける", "YOASOBI", "UCI6B8NkZKqlFWoiC_xE-hzA", 262), video("YOASOBI「夜に駆ける」 Official Music Video", "Ayase / YOASOBI", null, 262, "x8VYWazR5mE")))
+    }
+
+    @Test fun aNoVideoFromBeforeThisMatchingIsAskedAgainOnce() {
+        val before = ClipRepository.TITLES_CHANGED_AT - 1_000
+        val after = ClipRepository.TITLES_CHANGED_AT + 1_000
+        assertTrue(ClipRepository.needsFinding(clipRow("s", null, NoClip.NO_VIDEO, null, before), after))
+        assertFalse(ClipRepository.needsFinding(clipRow("s", null, NoClip.NO_VIDEO, null, after), after + 60_000))
     }
 }

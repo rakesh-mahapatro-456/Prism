@@ -195,6 +195,15 @@ class ClipRepositoryChoicesTest {
         assertFalse("refused under the new rules: its week", ClipRepository.needsFinding(no(NoClip.TITLE, after), after + 60_000))
     }
 
+    @Test fun noVideoFromBeforeTheTitleMatchingIsAskedAgain() {
+        val before = ClipRepository.TITLES_CHANGED_AT - 1_000
+        val after = ClipRepository.TITLES_CHANGED_AT + 1_000
+        fun no(why: NoClip, at: Long) = clipRow(song.id, null, why, null, at)
+        assertTrue(ClipRepository.needsFinding(no(NoClip.NO_VIDEO, before), after))
+        assertFalse("found nothing under the new matching: its week", ClipRepository.needsFinding(no(NoClip.NO_VIDEO, after), after + 60_000))
+        assertFalse("still: its week", ClipRepository.needsFinding(no(NoClip.STILL, before), after))
+    }
+
     @Test fun useBeforeTheSongWasLookedUpKeepsTheChoiceAndStillLooksItUp() = runBlocking {
         val dao = MemoryDao()
         val r = repo(dao)

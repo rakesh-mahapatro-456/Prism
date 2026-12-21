@@ -99,6 +99,8 @@ class ClipFetcher(
     private val capBytes: Long = 12L shl 20,
     /** The player answers the finder just had for the same videos (1.8.7): the first try takes its link from one. */
     private val answers: PlayerAnswers? = null,
+    /** Fork fix: a computer takes 50/60 frames a second at a height rather than going down to a smaller picture. */
+    private val highFrameRates: Boolean = false,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** Fetches under way, so the player and the next-song preparation asking for the same loop share one. */
@@ -156,7 +158,7 @@ class ClipFetcher(
             steps.append("answer ").append((System.nanoTime() - asked) / 1_000_000).append(" ms").append(if (known != null) " (the finder's)" else "")
             val status = answer.str("playabilityStatus", "status")
             if (status != "OK") return ClipFetch.None(ClipFetch.Why.UNPLAYABLE, status ?: "no status")
-            val stream = chooseStream(answer, maxHeight) ?: return ClipFetch.None(ClipFetch.Why.NO_STREAM)
+            val stream = chooseStream(answer, maxHeight, highFrameRates) ?: return ClipFetch.None(ClipFetch.Why.NO_STREAM)
             try {
                 return cut(videoId, stream, startMs, endMs, saved, steps)
             } catch (e: Refused) {
@@ -255,7 +257,7 @@ class ClipFetcher(
          * the next one down that has 30 or fewer (a loop doesn't need the frames, and they cost decoding), unless no
          * height has, when the lowest frame rate at the best height is taken.
          */
-        fun chooseStream(answer: JsonObject, maxHeight: Int): Stream? {
+        fun chooseStream(answer: JsonObject, maxHeight: Int, highFrameRates: Boolean = false): Stream? {
             val all = answer.arr("streamingData", "adaptiveFormats").orEmpty().mapNotNull { e ->
                 val f = e as? JsonObject ?: return@mapNotNull null
                 val mime = f.str("mimeType") ?: return@mapNotNull null
@@ -280,7 +282,9 @@ class ClipFetcher(
                 ).takeIf { it.indexStart > it.initEnd && it.indexEnd > it.indexStart && it.indexEnd < 1L shl 20 }
             }
             val ladder = LADDER.filter { it <= maxHeight }
-            for (h in ladder) {
+            // Fork fix: on a computer a music video offering 720 and 1080 only at 60 frames a second no longer drops to
+            // 480 (blurry across a laptop screen); the best height comes first, its lowest frame rate.
+            if (!highFrameRates) for (h in ladder) {
                 all.filter { it.height == h && it.fps <= 30 }.sortedWith(compareBy({ it.fps }, { it.itag })).firstOrNull()?.let { return it }
             }
             for (h in ladder) {

@@ -265,7 +265,8 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
         const val MAX_OTHER_PARTS = 4
 
         fun needsFinding(row: CanvasClipEntity?, now: Long): Boolean =
-            row == null || (row.videoId == null && (now - row.checkedAt > CLIP_RECHECK_MS || (row.why in ASK_AGAIN && row.checkedAt < RULES_CHANGED_AT)))
+            row == null || (row.videoId == null && (now - row.checkedAt > CLIP_RECHECK_MS || (row.why in ASK_AGAIN && row.checkedAt < RULES_CHANGED_AT) ||
+                (row.why == NoClip.NO_VIDEO.name && row.checkedAt < TITLES_CHANGED_AT)))
 
         /**
          * 1.8.6, before its release: a first video refused by its title or type now has another searched for, and an
@@ -273,6 +274,12 @@ class ClipRepository(private val dao: CanvasClipDao, private val finder: ClipFin
          */
         const val RULES_CHANGED_AT = 1794606067204L
         private val ASK_AGAIN = setOf(NoClip.TITLE.name, NoClip.NOT_OFFICIAL.name)
+
+        /**
+         * Fork fix: songs titled with a reading after a dash ("夏霞 - Summer haze") and videos naming the song in 【】 now match
+         * (MusicVideoMatch): a "no video" given before then is asked again once, not kept a week.
+         */
+        const val TITLES_CHANGED_AT = 1797865419000L
 
         /**
          * The loop inside a kept file: it must start on a key frame (the phone decodes everything since the last one

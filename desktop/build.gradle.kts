@@ -37,6 +37,14 @@ room { schemaDirectory("$projectDir/schemas") }
 val prismVersion: String = Regex("""versionName\s*=\s*"([^"]+)"""").find(file("../app/build.gradle.kts").readText())
     ?.groupValues?.get(1) ?: error("no versionName in app/build.gradle.kts")
 
+/**
+ * Fork fix: the fork's own build number, added to the installer's last number (1.9.0 build 4 -> 1.9.4), so a newer fork
+ * build replaces the one installed: Windows took a second "1.9.0" for the same product, already installed. Raise it for
+ * every fork release.
+ */
+val forkBuild = 4
+fun forkMsiVersion(v: String): String = msiVersionOf(v).split('.').let { "${it[0]}.${it[1]}.${it[2].toInt() + forkBuild}" }
+
 /** While the desktop is a preview: About says so, and the installer's file name (Prism-Setup-<version>-preview.msi). */
 val prismPreview = true
 
@@ -494,7 +502,7 @@ compose.desktop {
             // The program goes to %LOCALAPPDATA%\PrismApp. Uninstalling, and so every update, deletes the whole install
             // folder, and the default (%LOCALAPPDATA%\Prism) is the data folder: the library and the sign-in would go too.
             // One folder name only: the installer tool refuses a nested one for a per-user install (ICE64).
-            windows { installationPath = "PrismApp"; iconFile.set(file("icons/prism.ico")); menuGroup = "Prism"; upgradeUuid = "6f1b8c1e-3d0a-4c55-9a77-2b0b3f8e9a10"; shortcut = true; perUserInstall = true }
+            windows { msiPackageVersion = forkMsiVersion(prismVersion); exePackageVersion = forkMsiVersion(prismVersion); installationPath = "PrismApp"; iconFile.set(file("icons/prism.ico")); menuGroup = "Prism"; upgradeUuid = "6f1b8c1e-3d0a-4c55-9a77-2b0b3f8e9a10"; shortcut = true; perUserInstall = true }
             // Mac port: Prism.app in a .dmg. The data stays in ~/Library/Application Support/Prism (desktop.data.DesktopPaths).
             macOS {
                 bundleID = "com.prism.music.desktop"

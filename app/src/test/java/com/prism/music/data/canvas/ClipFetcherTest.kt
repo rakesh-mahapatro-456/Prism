@@ -209,6 +209,10 @@ class ClipFetcherTest {
         assertEquals("only 60 anywhere near: down to 480 at 30", "135:480@30", pick(1080, f1080x60, f720x60, f480))
         assertEquals("nothing at 30: the best height's lowest", "299:1080@60", pick(1080, f1080x60, f720x60))
         assertEquals("never above the max", "136:720@30", pick(720, f1080x30, f720x30))
+        // Fork fix: a computer keeps the height and takes the 60.
+        fun big(vararg f: JsonObject) = ClipFetcher.chooseStream(answer(*f), 1080, highFrameRates = true)?.let { "${it.itag}:${it.height}@${it.fps}" }
+        assertEquals("299:1080@60", big(f1080x60, f720x60, f480))
+        assertEquals("137:1080@30", big(f1080x60, f1080x30, f720x30))
         assertEquals(null, pick(1080, format(248, 1080, 30, u, 740, 1500, mime = "video/webm; codecs=\"vp9\"")))
         // A link without an index can't be cut; one that needs a signature has no url.
         val noIndex = buildJsonObject { f1080x30.forEach { (k, v) -> if (k != "indexRange") put(k, v) } }

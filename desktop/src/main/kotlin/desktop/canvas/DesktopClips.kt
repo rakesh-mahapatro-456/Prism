@@ -52,7 +52,7 @@ class DesktopClips(
         ClipRepository(
             dao(database),
             ClipFinder.create(ytm, inner, http, answers = answers),
-            ClipFetcher(streamHttp, { id -> withContext(Dispatchers.IO) { inner.visionOsPlayer(id) } }, files, answers = answers),
+            ClipFetcher(streamHttp, { id -> withContext(Dispatchers.IO) { inner.visionOsPlayer(id) } }, files, answers = answers, highFrameRates = true), // Fork fix: sharp loops on a big screen
         ).also { it.files = files; it.refiner = ClipReader }
     }
 
