@@ -143,17 +143,17 @@ fun FullWindowView(
                     .testTag("full_window_cover_${artPick.name.lowercase()}"),
             ) {
                 CoverArt(art, song?.id ?: "prism-full", RectangleShape, Modifier.fillMaxSize())
-                // Mac port: the song's canvas plays in the cover's place, as on the phone's immersive player (it never
-                // showed here). Filling the screen, an upright loop shows whole in the middle over a blur of itself.
-                val canvasHub = desktop.canvas.LocalDesktopCanvas.current
-                val canvasArt = canvasHub?.shown?.collectAsState()?.value?.takeIf { canvasHub.following?.id == song?.id }
-                if (canvasArt != null) desktop.canvas.CanvasLoop(
-                    canvasArt, state.playing, Modifier.fillMaxSize().testTag("full_window_canvas"),
-                    if (fill) desktop.canvas.CanvasPlace.WINDOW else desktop.canvas.CanvasPlace.COVER,
-                    panelX = 0.5f, brightness = s.behavior.canvas.brightness,
-                )
             }
         }
+        // Mac port: the song's canvas, as on the phone's immersive player (it never showed here), over the whole screen
+        // once its first frame is up: in the cover's square it moved inside a still, blurred surround, a see-through box
+        // on a wide screen. A wide loop fills the screen; an upright one shows whole in the middle over a blur of itself.
+        val canvasHub = desktop.canvas.LocalDesktopCanvas.current
+        val canvasArt = canvasHub?.shown?.collectAsState()?.value?.takeIf { canvasHub.following?.id == song?.id }
+        if (coverShown && canvasArt != null) desktop.canvas.CanvasLoop(
+            canvasArt, state.playing, Modifier.fillMaxSize().then(cover).testTag("full_window_canvas"),
+            desktop.canvas.CanvasPlace.WINDOW, panelX = 0.5f, controls = 0f, brightness = s.behavior.canvas.brightness,
+        )
         val place = s.immersiveLyrics
         val black = { a: Float -> Color.Black.copy(alpha = a) }
         val stops = when (place) {
